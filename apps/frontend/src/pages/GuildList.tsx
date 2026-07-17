@@ -78,8 +78,6 @@ export function GuildList() {
                 <th className="num">World</th>
                 <th>Guild</th>
                 <th>Realm</th>
-                <th>Region</th>
-                <th>Faction</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -89,8 +87,6 @@ export function GuildList() {
                   <td className="num">{g.worldRank != null ? <span className="wrank">#{g.worldRank}</span> : <span style={{ color: "var(--faint)" }}>—</span>}</td>
                   <td><Link to={`/guilds/${g.id}`} className="pname">{g.name}</Link></td>
                   <td style={{ color: "var(--secondary)", textTransform: "capitalize" }}>{g.serverSlug.replace(/-/g, " ")}</td>
-                  <td style={{ color: "var(--secondary)" }}>{g.region}</td>
-                  <td style={{ color: "var(--secondary)" }}>{g.faction ?? "—"}</td>
                   <td><span className="badge">{g.trackingStatus}</span></td>
                 </tr>
               ))}

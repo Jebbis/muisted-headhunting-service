@@ -5,39 +5,51 @@ import { useAsync } from "../useAsync";
 import { Parse, Death } from "../ui";
 
 type SortKey = "parse" | "death";
+type SortDir = "asc" | "desc";
 
 export function Leaderboards() {
   const [tierId, setTierId] = useState<number | undefined>(undefined);
   const [sort, setSort] = useState<SortKey>("parse");
+  // Default direction per column: parses high→low, deaths low→high (least deaths first).
+  const [dir, setDir] = useState<SortDir>("desc");
 
   const tiers = useAsync(() => api.tiers(), []);
   const { data, error, loading } = useAsync(() => api.leaderboard({ tierId }), [tierId]);
 
+  // Click a column: if it's the active one, flip direction; otherwise switch to it with its
+  // natural default (parse desc = best first, death asc = least first).
+  const clickSort = (key: SortKey) => {
+    if (key === sort) {
+      setDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSort(key);
+      setDir(key === "parse" ? "desc" : "asc");
+    }
+  };
+
   const sorted = useMemo(() => {
     const rows = data?.entries ?? [];
     const copy = [...rows];
-    if (sort === "parse") {
-      copy.sort((a, b) => (b.parseAvg ?? -1) - (a.parseAvg ?? -1));
-    } else {
-      // least deaths first; null death rates (below pull threshold) sink to the bottom
-      copy.sort((a, b) => {
-        const ar = a.death.deathRate, br = b.death.deathRate;
-        if (ar == null && br == null) return 0;
-        if (ar == null) return 1;
-        if (br == null) return -1;
-        return ar - br;
-      });
-    }
+    const val = (e: (typeof rows)[number]) =>
+      sort === "parse" ? e.parseAvg : e.death.deathRate;
+    copy.sort((a, b) => {
+      const av = val(a), bv = val(b);
+      // nulls always sink to the bottom regardless of direction
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return dir === "asc" ? av - bv : bv - av;
+    });
     return copy;
-  }, [data, sort]);
+  }, [data, sort, dir]);
 
   const th = (key: SortKey, label: string) => (
     <th
       className="num sortable"
-      aria-sort={sort === key ? "descending" : "none"}
-      onClick={() => setSort(key)}
+      aria-sort={sort === key ? (dir === "asc" ? "ascending" : "descending") : "none"}
+      onClick={() => clickSort(key)}
     >
-      {label} {sort === key ? "▾" : ""}
+      {label} {sort === key ? (dir === "asc" ? "▴" : "▾") : ""}
     </th>
   );
 
@@ -58,10 +70,6 @@ export function Leaderboards() {
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </select>
-        </div>
-        <div className="seg">
-          <button className={sort === "parse" ? "active" : ""} onClick={() => setSort("parse")}>Best parses</button>
-          <button className={sort === "death" ? "active" : ""} onClick={() => setSort("death")}>Least deaths</button>
         </div>
       </div>
 
