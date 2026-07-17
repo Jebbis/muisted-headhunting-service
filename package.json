@@ -1,0 +1,22 @@
+{
+  "name": "warcraftlogs-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Warcraft Logs guild/player performance dashboard",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "shared:build": "npm run build -w @wcl/shared",
+    "backend:dev": "npm run dev -w @wcl/backend",
+    "backend:migrate": "npm run migrate -w @wcl/backend",
+    "frontend:dev": "npm run dev -w @wcl/frontend",
+    "dev": "npm run backend:dev & npm run frontend:dev"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,152 @@
+// Warcraft Logs Dashboard — full schema (start.md §7 + death-metric.md §4).
+// Players own their performance data; every stat is stamped with tier + guild.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Guild {
+  id             Int            @id @default(autoincrement())
+  wclId          Int            @unique // WCL internal guild id (users add by id)
+  name           String
+  serverSlug     String
+  region         String // "US", "EU", etc.
+  faction        String?
+  trackingStatus String         @default("pending") // "pending" | "active" | "error"
+  lastFetchedAt  DateTime?
+  createdAt      DateTime       @default(now())
+  memberships    Membership[]
+  parses         Parse[]
+  progressPulls  ProgressPull[] // death data: see death-metric.md §4
+  backfillJobs   BackfillJob[]
+}
+
+model Player {
+  id            Int            @id @default(autoincrement())
+  wclId         Int            @unique // WCL character/canonicalID; guild-independent
+  name          String
+  classSlug     String?
+  memberships   Membership[]
+  parses        Parse[]
+  pullPresences PullPresence[] // death data: see death-metric.md §4
+  pullDeaths    PullDeath[]
+  updatedAt     DateTime       @updatedAt
+}
+
+model Tier {
+  id            Int            @id @default(autoincrement())
+  wclZoneId     Int            @unique // WCL zone id
+  name          String // e.g. "Nerub-ar Palace"
+  expansion     String?
+  sortOrder     Int // newest → oldest
+  parses        Parse[]
+  progressPulls ProgressPull[] // death data: see death-metric.md §4
+  memberships   Membership[]
+}
+
+// "player raided in this guild during this tier" — drives guild view + tier switcher
+model Membership {
+  id       Int    @id @default(autoincrement())
+  playerId Int
+  player   Player @relation(fields: [playerId], references: [id])
+  guildId  Int
+  guild    Guild  @relation(fields: [guildId], references: [id])
+  tierId   Int
+  tier     Tier   @relation(fields: [tierId], references: [id])
+
+  @@unique([playerId, guildId, tierId])
+  @@index([guildId, tierId])
+}
+
+model Parse {
+  id             Int      @id @default(autoincrement())
+  playerId       Int
+  player         Player   @relation(fields: [playerId], references: [id])
+  guildId        Int // guild the parse was EARNED with
+  guild          Guild    @relation(fields: [guildId], references: [id])
+  tierId         Int
+  tier           Tier     @relation(fields: [tierId], references: [id])
+  encounterId    Int
+  encounterName  String
+  difficulty     String // e.g. "Mythic", "Heroic"
+  specName       String?
+  metric         String // "dps" | "hps"
+  percentile     Float? // parse % (0-100)
+  rankPercentile Float?
+  amount         Float? // raw dps/hps
+  updatedAt      DateTime @updatedAt
+
+  @@unique([playerId, tierId, encounterId, difficulty, specName, metric])
+  @@index([tierId, metric, percentile]) // leaderboard: best parses per tier
+}
+
+// -----------------------------------------------------------------------------
+// Death data (death-metric.md §4): stored raw, metric computed on read.
+// -----------------------------------------------------------------------------
+
+// One row per progress pull we ingested (raw fact).
+model ProgressPull {
+  id            Int            @id @default(autoincrement())
+  guildId       Int
+  guild         Guild          @relation(fields: [guildId], references: [id])
+  tierId        Int
+  tier          Tier           @relation(fields: [tierId], references: [id])
+  encounterId   Int
+  encounterName String
+  difficulty    Int // 5 = Mythic
+  reportCode    String
+  fightId       Int
+  startTime     BigInt // report/fight start (ms epoch)
+  deaths        PullDeath[]
+  presences     PullPresence[]
+
+  @@unique([reportCode, fightId])
+  @@index([guildId, tierId, encounterId])
+}
+
+// Who was present in a given pull (composition).
+model PullPresence {
+  id       Int          @id @default(autoincrement())
+  pullId   Int
+  pull     ProgressPull @relation(fields: [pullId], references: [id], onDelete: Cascade)
+  playerId Int
+  player   Player       @relation(fields: [playerId], references: [id])
+
+  @@unique([pullId, playerId])
+  @@index([playerId])
+}
+
+// Every death in a pull, UNFILTERED, ordered by deathTime. Filtering happens on read.
+model PullDeath {
+  id         Int          @id @default(autoincrement())
+  pullId     Int
+  pull       ProgressPull @relation(fields: [pullId], references: [id], onDelete: Cascade)
+  playerId   Int
+  player     Player       @relation(fields: [playerId], references: [id])
+  deathTime  BigInt // ms from fight start (or epoch — kept consistent at ingest)
+  deathOrder Int // 0-based index within the pull
+
+  @@index([pullId, deathOrder])
+  @@index([playerId])
+}
+
+// DB-backed backfill queue — survives restarts, visible progress, throttleable.
+model BackfillJob {
+  id        Int      @id @default(autoincrement())
+  guildId   Int
+  guild     Guild    @relation(fields: [guildId], references: [id])
+  tierId    Int
+  status    String   @default("queued") // "queued" | "running" | "done" | "error"
+  attempts  Int      @default(0)
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, tierId])
+  @@index([status])
+}
