@@ -25,10 +25,24 @@ function deathQuery(s?: Partial<DeathSettings>): string {
   return p.toString();
 }
 
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status}`);
+  return data as T;
+}
+
 export const api = {
   health: () => getJson<HealthResponse>("/api/health"),
   tiers: () => getJson<TiersResponse>("/api/tiers"),
   guilds: () => getJson<GuildListResponse>("/api/guilds"),
+
+  addGuild: (body: { name: string; realm: string; region?: string }) =>
+    postJson<{ id: number; wclId: number; name: string; created: boolean }>("/api/guilds", body),
 
   guild: (
     id: number,

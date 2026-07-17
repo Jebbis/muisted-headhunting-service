@@ -201,5 +201,24 @@ tbody tr:hover { background: var(--surface-2); }
 .empty { color: var(--muted); padding: 40px; text-align: center; font-size: 13px; }
 .loading { color: var(--faint); padding: 40px; text-align: center; font-size: 13px; }
 
+/* --- add-guild form --- */
+.add-guild { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.inp {
+  background: var(--surface); color: var(--fg);
+  border: 0.5px solid var(--border-2); border-radius: var(--radius);
+  padding: 6px 10px; font-size: 13px; font-family: var(--sans); min-width: 180px;
+}
+.inp::placeholder { color: var(--faint); }
+.inp:focus { outline: none; border-color: var(--accent-dim); }
+.btn {
+  background: var(--accent); color: #1a1206;
+  border: none; border-radius: var(--radius);
+  padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  font-family: var(--sans);
+}
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+.add-msg { font-size: 12px; }
+
 /* mini bar for death rate */
 .bar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent-dim); vertical-align: middle; }

@@ -7,9 +7,35 @@ import type {
 } from "@wcl/shared";
 import { prisma } from "../db.js";
 import { computeDeaths } from "../death/compute.js";
+import { addGuildByName, addGuildByWclId } from "../wcl/resolveGuild.js";
 import { deathSettingsFromQuery, toSharedTier, toPlayerSummary } from "./helpers.js";
 
 export async function guildRoutes(app: FastifyInstance): Promise<void> {
+  // POST /api/guilds — add a guild to track by name+realm(+region) or by wclId.
+  // Resolves against WCL and stores as "pending"; does NOT ingest here (M4 decision).
+  // TODO(auth): guard this mutating route behind a requireAuth hook when auth lands (start.md §5).
+  app.post<{
+    Body: { name?: string; realm?: string; region?: string; wclId?: number };
+  }>("/api/guilds", async (req, reply) => {
+    const { name, realm, region, wclId } = req.body ?? {};
+    try {
+      let result;
+      if (wclId != null) {
+        result = await addGuildByWclId(Number(wclId));
+      } else if (name && realm) {
+        result = await addGuildByName(name, realm, region ?? "EU");
+      } else {
+        reply.code(400);
+        return { error: "provide either wclId, or name + realm" };
+      }
+      reply.code(result.created ? 201 : 200);
+      return result;
+    } catch (err) {
+      reply.code(404);
+      return { error: (err as Error).message };
+    }
+  });
+
   // GET /api/guilds — list of tracked guilds.
   app.get("/api/guilds", async (): Promise<GuildListResponse> => {
     const guilds = await prisma.guild.findMany({ orderBy: { name: "asc" } });
