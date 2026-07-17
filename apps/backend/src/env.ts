@@ -15,6 +15,19 @@ const schema = z.object({
   WCL_CLIENT_ID: z.string().min(1, "WCL_CLIENT_ID is required"),
   WCL_CLIENT_SECRET: z.string().min(1, "WCL_CLIENT_SECRET is required"),
   FETCH_CRON: z.string().default("0 6 * * *"),
+  // Curated raid tiers to track, as a comma-separated list of WCL zone ids (e.g. "54,52").
+  // Frontend management arrives in M7; for now this seed config drives tier sync + ingestion.
+  TRACKED_ZONE_IDS: z
+    .string()
+    .default("54")
+    .transform((s) =>
+      s
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((x) => Number(x)),
+    )
+    .pipe(z.array(z.number().int().positive()).min(1)),
   BACKFILL_TIERS: z.coerce.number().int().positive().default(3),
   RATE_LIMIT_FLOOR: z.coerce.number().int().nonnegative().default(300),
   DEATH_CUTOFF_AFTER: z.coerce.number().int().positive().default(2),

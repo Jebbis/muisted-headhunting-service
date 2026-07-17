@@ -41,12 +41,27 @@ model Player {
 model Tier {
   id            Int            @id @default(autoincrement())
   wclZoneId     Int            @unique // WCL zone id
-  name          String // e.g. "Nerub-ar Palace"
+  name          String // e.g. "The Venomous Abyss"
   expansion     String?
-  sortOrder     Int // newest → oldest
+  sortOrder     Int // newest → oldest (defaults to wclZoneId; higher = newer)
+  tracked       Boolean        @default(true) // curated: only tracked tiers are ingested
+  encounters    Encounter[]
   parses        Parse[]
   progressPulls ProgressPull[] // death data: see death-metric.md §4
   memberships   Membership[]
+}
+
+// Boss encounters within a tier (zone), fetched from worldData. Names/ids come from WCL
+// so we never hand-type them. encounterId matches the WCL encounter id used on fights/parses.
+model Encounter {
+  id          Int    @id @default(autoincrement())
+  wclId       Int    @unique // WCL encounter id
+  name        String
+  tierId      Int
+  tier        Tier   @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  sortOrder   Int    @default(0) // boss order within the tier
+
+  @@index([tierId])
 }
 
 // "player raided in this guild during this tier" — drives guild view + tier switcher

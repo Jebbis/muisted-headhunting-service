@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "m2": "tsx src/scripts/m2.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "migrate": "dotenv -e ../../.env -- prisma migrate dev",
