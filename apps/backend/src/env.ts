@@ -29,6 +29,14 @@ const schema = z.object({
     )
     .pipe(z.array(z.number().int().positive()).min(1)),
   BACKFILL_TIERS: z.coerce.number().int().positive().default(3),
+  // Persistent backfill worker: when true, runs in-process and continuously drains pending
+  // guilds. Off by default (use `npm run backfill` manually during dev).
+  BACKFILL_ENABLED: z
+    .string()
+    .default("false")
+    .transform((v) => v === "true" || v === "1"),
+  // Idle poll interval (seconds) when no guilds are pending.
+  BACKFILL_POLL_SECONDS: z.coerce.number().int().positive().default(300),
   RATE_LIMIT_FLOOR: z.coerce.number().int().nonnegative().default(300),
   DEATH_CUTOFF_AFTER: z.coerce.number().int().positive().default(2),
   DEATH_MASS_COUNT: z.coerce.number().int().positive().default(5),

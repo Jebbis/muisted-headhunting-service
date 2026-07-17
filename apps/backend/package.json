@@ -11,6 +11,7 @@
     "stats": "tsx src/scripts/stats.ts",
     "stats:boss": "tsx src/scripts/statsBoss.ts",
     "seed:guilds": "tsx src/scripts/seedGuilds.ts",
+    "backfill": "tsx src/scripts/backfill.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "migrate": "dotenv -e ../../.env -- prisma migrate dev",

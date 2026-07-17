@@ -6,7 +6,7 @@
 // Enums / unions
 // ---------------------------------------------------------------------------
 
-export type TrackingStatus = "pending" | "active" | "error";
+export type TrackingStatus = "pending" | "fetching" | "active" | "error";
 export type Metric = "dps" | "hps";
 export type Role = "dps" | "healer" | "tank";
 export type LeaderboardMetric = "parses" | "deaths";

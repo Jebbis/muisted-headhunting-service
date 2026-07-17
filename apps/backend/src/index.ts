@@ -7,6 +7,7 @@ import { tierRoutes } from "./routes/tiers.js";
 import { guildRoutes } from "./routes/guilds.js";
 import { playerRoutes } from "./routes/players.js";
 import { leaderboardRoutes } from "./routes/leaderboards.js";
+import { startBackfillWorker, stopBackfill } from "./jobs/backfill.js";
 import { disconnectDb } from "./db.js";
 
 async function main(): Promise<void> {
@@ -23,11 +24,12 @@ async function main(): Promise<void> {
   await app.register(playerRoutes);
   await app.register(leaderboardRoutes);
 
-  // TODO(M4): register write routes (POST /api/guilds) behind a future auth guard.
-  // TODO(M4): start backfill worker.  TODO(M5): start node-cron scheduler.
+  // POST /api/guilds is registered by guildRoutes (TODO(auth) guard marked there).
+  // TODO(M5): start node-cron scheduler.
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`${signal} received, shutting down`);
+    stopBackfill();
     await app.close();
     await disconnectDb();
     process.exit(0);
@@ -40,6 +42,14 @@ async function main(): Promise<void> {
   } catch (err) {
     app.log.error(err);
     process.exit(1);
+  }
+
+  // Backfill worker: persistent loop that drains pending guilds (gated by BACKFILL_ENABLED).
+  if (env.BACKFILL_ENABLED) {
+    app.log.info("BACKFILL_ENABLED=true — starting backfill worker");
+    void startBackfillWorker();
+  } else {
+    app.log.info("BACKFILL_ENABLED=false — backfill worker idle (use `npm run backfill`)");
   }
 }
 
