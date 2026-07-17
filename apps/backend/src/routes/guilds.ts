@@ -3,12 +3,11 @@ import type {
   GuildListResponse,
   GuildDetailResponse,
   GuildPlayerRow,
-  TrackingStatus,
 } from "@wcl/shared";
 import { prisma } from "../db.js";
 import { computeDeaths } from "../death/compute.js";
 import { addGuildByName, addGuildByWclId } from "../wcl/resolveGuild.js";
-import { deathSettingsFromQuery, toSharedTier, toPlayerSummary } from "./helpers.js";
+import { deathSettingsFromQuery, toSharedTier, toPlayerSummary, toGuildSummary } from "./helpers.js";
 
 export async function guildRoutes(app: FastifyInstance): Promise<void> {
   // POST /api/guilds — add a guild to track by name+realm(+region) or by wclId.
@@ -36,19 +35,12 @@ export async function guildRoutes(app: FastifyInstance): Promise<void> {
     }
   });
 
-  // GET /api/guilds — list of tracked guilds.
+  // GET /api/guilds — tracked guilds, ordered by world rank (unranked last).
   app.get("/api/guilds", async (): Promise<GuildListResponse> => {
-    const guilds = await prisma.guild.findMany({ orderBy: { name: "asc" } });
-    return guilds.map((g) => ({
-      id: g.id,
-      wclId: g.wclId,
-      name: g.name,
-      serverSlug: g.serverSlug,
-      region: g.region,
-      faction: g.faction,
-      trackingStatus: g.trackingStatus as TrackingStatus,
-      lastFetchedAt: g.lastFetchedAt ? g.lastFetchedAt.toISOString() : null,
-    }));
+    const guilds = await prisma.guild.findMany();
+    return guilds
+      .map(toGuildSummary)
+      .sort((a, b) => (a.worldRank ?? Infinity) - (b.worldRank ?? Infinity));
   });
 
   // GET /api/guilds/:id?tier=<tierId>&encounter=<encId>&cutoff=&massCount=&massWindow=
@@ -81,16 +73,7 @@ export async function guildRoutes(app: FastifyInstance): Promise<void> {
     if (tierId == null) {
       // No data yet for this guild.
       return {
-        guild: {
-          id: guild.id,
-          wclId: guild.wclId,
-          name: guild.name,
-          serverSlug: guild.serverSlug,
-          region: guild.region,
-          faction: guild.faction,
-          trackingStatus: guild.trackingStatus as TrackingStatus,
-          lastFetchedAt: guild.lastFetchedAt ? guild.lastFetchedAt.toISOString() : null,
-        },
+        guild: toGuildSummary(guild),
         tier: null,
         encounterId: null,
         totalPulls: 0,
@@ -157,16 +140,7 @@ export async function guildRoutes(app: FastifyInstance): Promise<void> {
     const avgDeathRate = totalPresences > 0 ? (totalDeaths / totalPresences) * 100 : null;
 
     return {
-      guild: {
-        id: guild.id,
-        wclId: guild.wclId,
-        name: guild.name,
-        serverSlug: guild.serverSlug,
-        region: guild.region,
-        faction: guild.faction,
-        trackingStatus: guild.trackingStatus as TrackingStatus,
-        lastFetchedAt: guild.lastFetchedAt ? guild.lastFetchedAt.toISOString() : null,
-      },
+      guild: toGuildSummary(guild),
       tier: tier ? toSharedTier(tier) : null,
       encounterId: encounterId ?? null,
       totalPulls: deaths.totalPulls,

@@ -6,7 +6,6 @@ import type {
   GuildDetailResponse,
   PlayerDetailResponse,
   LeaderboardResponse,
-  LeaderboardMetric,
   DeathSettings,
 } from "@wcl/shared";
 
@@ -60,14 +59,10 @@ export const api = {
     return getJson<PlayerDetailResponse>(`/api/players/${id}${qs ? `?${qs}` : ""}`);
   },
 
-  leaderboard: (
-    metric: LeaderboardMetric,
-    opts?: { tierId?: number; limit?: number; settings?: Partial<DeathSettings> },
-  ) => {
+  leaderboard: (opts?: { tierId?: number; settings?: Partial<DeathSettings> }) => {
     const p = new URLSearchParams(deathQuery(opts?.settings));
-    p.set("metric", metric);
     if (opts?.tierId != null) p.set("tier", String(opts.tierId));
-    if (opts?.limit != null) p.set("limit", String(opts.limit));
-    return getJson<LeaderboardResponse>(`/api/leaderboards?${p.toString()}`);
+    const qs = p.toString();
+    return getJson<LeaderboardResponse>(`/api/leaderboards${qs ? `?${qs}` : ""}`);
   },
 };

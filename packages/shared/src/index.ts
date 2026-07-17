@@ -38,6 +38,9 @@ export interface GuildSummary {
   region: string;
   faction: string | null;
   trackingStatus: TrackingStatus;
+  worldRank: number | null;
+  regionRank: number | null;
+  serverRank: number | null;
   lastFetchedAt: string | null; // ISO
 }
 
@@ -124,20 +127,20 @@ export interface PlayerTierRow {
   }>;
 }
 
-// GET /api/leaderboards?tier=&metric=parses|deaths
+// GET /api/leaderboards?tier=&cutoff=&massCount=&massWindow=
+// One combined list: every player with BOTH parse avg and death metric, so the client can
+// sort by either column. Death-rate entries need a min-pull threshold to be fair.
 export interface LeaderboardResponse {
   tier: Tier;
-  metric: LeaderboardMetric;
   deathSettings: DeathSettings;
   entries: LeaderboardEntry[];
 }
 
 export interface LeaderboardEntry {
-  rank: number;
   player: PlayerSummary;
   guild: { id: number; name: string };
-  value: number; // parseAvg % (parses) or deathRate % (deaths)
-  detail: DeathStat | null; // populated for the deaths board
+  parseAvg: number | null; // tier best-performance average
+  death: DeathStat; // pull-weighted death metric for the tier
 }
 
 export interface AddGuildRequest {

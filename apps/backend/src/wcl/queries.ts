@@ -105,6 +105,36 @@ export const REPORT_RANKINGS = /* GraphQL */ `
   }
 `;
 
+// Guild world/region/server rank for a tier (zoneRanking.progress). Cheap.
+export const GUILD_ZONE_RANKING = /* GraphQL */ `
+  query GuildZoneRanking($id: Int!, $zoneId: Int!) {
+    guildData {
+      guild(id: $id) {
+        zoneRanking(zoneId: $zoneId) {
+          progress {
+            worldRank { number }
+            regionRank { number }
+            serverRank { number }
+          }
+        }
+      }
+    }
+  }
+`;
+export interface GuildZoneRankingResponse {
+  guildData: {
+    guild: {
+      zoneRanking: {
+        progress: {
+          worldRank: { number: number | null } | null;
+          regionRank: { number: number | null } | null;
+          serverRank: { number: number | null } | null;
+        } | null;
+      } | null;
+    } | null;
+  };
+}
+
 // Full per-character parse data for a tier. One call returns all bosses' best+median parses
 // plus tier averages. `zoneRankings` is a JSON scalar (M3 finding).
 export const CHARACTER_ZONE_RANKINGS = /* GraphQL */ `

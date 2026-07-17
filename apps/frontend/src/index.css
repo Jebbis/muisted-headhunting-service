@@ -124,6 +124,10 @@ tbody tr:hover { background: var(--surface-2); }
 .row-link { cursor: pointer; }
 
 .rank { color: var(--faint); font-family: var(--mono); width: 32px; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--fg); }
+th[aria-sort="descending"] { color: var(--accent); }
+.wrank { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--accent); }
 .pname { font-weight: 500; }
 .pname:hover { color: var(--accent); }
 

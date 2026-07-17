@@ -17,7 +17,11 @@ model Guild {
   serverSlug     String
   region         String // "US", "EU", etc.
   faction        String?
-  trackingStatus String         @default("pending") // "pending" | "active" | "error"
+  trackingStatus String         @default("pending") // "pending" | "fetching" | "active" | "error"
+  worldRank      Int? // zoneRanking.progress world rank for the newest tracked tier
+  regionRank     Int?
+  serverRank     Int?
+  rankTierId     Int? // which tier the stored ranks are from
   lastFetchedAt  DateTime?
   createdAt      DateTime       @default(now())
   memberships    Membership[]

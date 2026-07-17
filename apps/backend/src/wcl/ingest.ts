@@ -25,11 +25,13 @@ import {
   GUILD_REPORTS,
   REPORT_TABLE,
   CHARACTER_ZONE_RANKINGS,
+  GUILD_ZONE_RANKING,
   type GuildByIdResponse,
   type ProgressRaceResponse,
   type GuildReportsResponse,
   type ReportTableResponse,
   type CharacterZoneRankingsResponse,
+  type GuildZoneRankingResponse,
   type ReportFight,
   type PlayerDetail,
 } from "./queries.js";
@@ -301,8 +303,33 @@ export async function ingestDeaths(
     });
   }
 
+  // Store guild rank when this is the newest tracked tier (ranks are "newest tier" per spec).
+  const newestZone = Math.max(...env.TRACKED_ZONE_IDS);
+  const rankData: {
+    lastFetchedAt: Date;
+    worldRank?: number | null;
+    regionRank?: number | null;
+    serverRank?: number | null;
+    rankTierId?: number;
+  } = { lastFetchedAt: new Date() };
+  if (wclZoneId === newestZone) {
+    try {
+      const gr = await wclRequest<GuildZoneRankingResponse>(GUILD_ZONE_RANKING, {
+        id: wclGuildId,
+        zoneId: wclZoneId,
+      });
+      const p = gr.guildData.guild?.zoneRanking?.progress;
+      rankData.worldRank = p?.worldRank?.number ?? null;
+      rankData.regionRank = p?.regionRank?.number ?? null;
+      rankData.serverRank = p?.serverRank?.number ?? null;
+      rankData.rankTierId = tierDbId;
+    } catch {
+      // rank fetch failing shouldn't fail the ingest
+    }
+  }
+
   summary.players = playerCache.size;
-  await prisma.guild.update({ where: { id: guildDbId }, data: { lastFetchedAt: new Date() } });
+  await prisma.guild.update({ where: { id: guildDbId }, data: rankData });
   logRateLimit(`deaths guild=${wclGuildId} zone=${wclZoneId}`, await getRateLimitData());
   return summary;
 }

@@ -1,7 +1,22 @@
 // Shared helpers for read routes.
 import type { DeathSettings } from "@wcl/shared";
-import type { Tier as SharedTier, PlayerSummary, Role } from "@wcl/shared";
+import type { Tier as SharedTier, PlayerSummary, Role, GuildSummary, TrackingStatus } from "@wcl/shared";
 import { resolveDeathSettings } from "../death/compute.js";
+
+// Map a Prisma guild row to the shared GuildSummary.
+export function toGuildSummary(g: {
+  id: number; wclId: number; name: string; serverSlug: string; region: string;
+  faction: string | null; trackingStatus: string;
+  worldRank: number | null; regionRank: number | null; serverRank: number | null;
+  lastFetchedAt: Date | null;
+}): GuildSummary {
+  return {
+    id: g.id, wclId: g.wclId, name: g.name, serverSlug: g.serverSlug, region: g.region,
+    faction: g.faction, trackingStatus: g.trackingStatus as TrackingStatus,
+    worldRank: g.worldRank, regionRank: g.regionRank, serverRank: g.serverRank,
+    lastFetchedAt: g.lastFetchedAt ? g.lastFetchedAt.toISOString() : null,
+  };
+}
 
 // Parse optional ?cutoff=&massCount=&massWindow= into resolved death settings (env fallback).
 export function deathSettingsFromQuery(q: Record<string, unknown>): DeathSettings {

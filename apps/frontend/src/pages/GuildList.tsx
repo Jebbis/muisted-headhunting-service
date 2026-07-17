@@ -75,6 +75,7 @@ export function GuildList() {
           <table>
             <thead>
               <tr>
+                <th className="num">World</th>
                 <th>Guild</th>
                 <th>Realm</th>
                 <th>Region</th>
@@ -85,6 +86,7 @@ export function GuildList() {
             <tbody>
               {data.map((g) => (
                 <tr key={g.id} className="row-link">
+                  <td className="num">{g.worldRank != null ? <span className="wrank">#{g.worldRank}</span> : <span style={{ color: "var(--faint)" }}>—</span>}</td>
                   <td><Link to={`/guilds/${g.id}`} className="pname">{g.name}</Link></td>
                   <td style={{ color: "var(--secondary)", textTransform: "capitalize" }}>{g.serverSlug.replace(/-/g, " ")}</td>
                   <td style={{ color: "var(--secondary)" }}>{g.region}</td>
