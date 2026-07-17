@@ -149,9 +149,22 @@ export async function ingestDeaths(
     difficulty,
   });
   const firstKill = new Map<number, number | null>();
+  const isKilled = new Map<number, boolean>();
   for (const e of pr.progressRaceData.progressRace?.[0]?.encounters ?? []) {
     firstKill.set(e.id, e.isKilled ? e.killedAtTimestamp : null);
+    isKilled.set(e.id, !!e.isKilled);
   }
+
+  // Locked bosses: killed AND already captured -> no new progress pulls can exist, so we skip
+  // their (expensive) death-table fetches entirely (per-boss lock, user decision). Parses are
+  // handled by ingestParses and always refresh.
+  const priorProgress = await prisma.bossProgress.findMany({
+    where: { guildId: guildDbId, tierId: tierDbId },
+  });
+  const locked = new Set(
+    priorProgress.filter((b) => b.killed && b.deathsCaptured).map((b) => b.encounterId),
+  );
+  const capturedThisRun = new Set<number>();
 
   // list reports (paginate)
   const reports: GuildReportsResponse["reportData"]["reports"]["data"] = [];
@@ -171,6 +184,7 @@ export async function ingestDeaths(
   for (const report of reports) {
     const progressFights: ReportFight[] = (report.fights ?? []).filter((f) => {
       if (!validEncounters.has(f.encounterID)) return false; // real boss of this tier only
+      if (locked.has(f.encounterID)) return false; // killed + captured -> never refetch
       const fk = firstKill.get(f.encounterID);
       if (fk == null) return true; // never killed -> all pulls are progress
       return report.startTime + f.startTime <= fk; // before AND including the kill pull
@@ -178,6 +192,7 @@ export async function ingestDeaths(
     if (progressFights.length === 0) continue;
 
     for (const fight of progressFights) {
+      capturedThisRun.add(fight.encounterID);
       const absoluteStart = report.startTime + fight.startTime;
       const existing = await prisma.progressPull.findFirst({
         where: {
@@ -263,6 +278,26 @@ export async function ingestDeaths(
       },
       create: { playerId: pid, guildId: guildDbId, tierId: tierDbId },
       update: {},
+    });
+  }
+
+  // Update per-boss progress state. This run processed EVERY report for the tier, so after it
+  // completes a boss's progress-pull set is fully captured. We mark captured=true for any boss
+  // we're aware of (killed or not); combined with killed it locks the death fetch next run.
+  // (An unkilled boss is captured too, but stays unlocked — new wipes reopen fetching only
+  // once it's killed, at which point no more progress pulls can appear.)
+  for (const encId of validEncounters) {
+    const prior = priorProgress.find((b) => b.encounterId === encId);
+    const killed = isKilled.get(encId) ?? prior?.killed ?? false;
+    // captured once we've done a full run that could see its pulls
+    const captured =
+      capturedThisRun.has(encId) || prior?.deathsCaptured || locked.has(encId) || killed;
+    await prisma.bossProgress.upsert({
+      where: {
+        guildId_tierId_encounterId: { guildId: guildDbId, tierId: tierDbId, encounterId: encId },
+      },
+      create: { guildId: guildDbId, tierId: tierDbId, encounterId: encId, killed, deathsCaptured: captured },
+      update: { killed, deathsCaptured: captured },
     });
   }
 

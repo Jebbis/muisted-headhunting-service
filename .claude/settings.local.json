@@ -12,7 +12,8 @@
       "Bash(npm run *)",
       "Bash(nohup npm run backend:dev)",
       "Bash(echo \"pid $!\")",
-      "Read(//tmp/**)"
+      "Read(//tmp/**)",
+      "Bash(npx prisma *)"
     ]
   }
 }

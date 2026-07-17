@@ -23,6 +23,7 @@ model Guild {
   memberships    Membership[]
   parses         Parse[]
   progressPulls  ProgressPull[] // death data: see death-metric.md §4
+  bossProgress   BossProgress[]
   backfillJobs   BackfillJob[]
 }
 
@@ -165,6 +166,26 @@ model PullDeath {
 
   @@index([pullId, deathOrder])
   @@index([playerId])
+}
+
+// Per (guild, tier, boss) progress-death capture state. A boss's PROGRESS pulls (pre-first-
+// kill) can only grow while the boss is unkilled; once killed, no new progress pulls can
+// exist. So once killed AND captured, we LOCK it and never fetch its death table again
+// (the expensive step). Parses are unaffected — they always refresh. Raw pulls are kept
+// forever (the death metric computes from them on read).
+model BossProgress {
+  id             Int      @id @default(autoincrement())
+  guildId        Int
+  guild          Guild    @relation(fields: [guildId], references: [id])
+  tierId         Int
+  encounterId    Int
+  killed         Boolean  @default(false) // from progressRace isKilled
+  deathsCaptured Boolean  @default(false) // we've ingested this boss's progress pulls
+  updatedAt      DateTime @updatedAt
+
+  // Locked (skip death fetch) when killed && deathsCaptured.
+  @@unique([guildId, tierId, encounterId])
+  @@index([guildId, tierId])
 }
 
 // DB-backed backfill queue — survives restarts, visible progress, throttleable.
