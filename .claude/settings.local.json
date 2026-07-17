@@ -7,7 +7,8 @@
       "Bash(cp -r warcraftlogs-dashboard/apps/backend/prisma/migrations apps/backend/prisma/migrations)",
       "Bash(cp warcraftlogs-dashboard/apps/backend/src/index.ts apps/backend/src/index.ts)",
       "Bash(cp warcraftlogs-dashboard/apps/backend/src/env.ts   apps/backend/src/env.ts)",
-      "Bash(cp warcraftlogs-dashboard/apps/backend/src/db.ts    apps/backend/src/db.ts)"
+      "Bash(cp warcraftlogs-dashboard/apps/backend/src/db.ts    apps/backend/src/db.ts)",
+      "Bash(npx tsc *)"
     ]
   }
 }

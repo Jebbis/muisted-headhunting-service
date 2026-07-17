@@ -26,11 +26,18 @@ model Guild {
   backfillJobs   BackfillJob[]
 }
 
+// Player identity is keyed by NAME ONLY (death-metric.md §8): the death-side (table
+// composition/deathEvents) payload has no reliable server field, while the parse-side
+// (rankings) does — so name is the only key that unifies both onto one Player. Trade-off:
+// two same-name characters on different realms merge. Accepted for a guild dashboard.
 model Player {
   id            Int            @id @default(autoincrement())
-  wclId         Int            @unique // WCL character/canonicalID; guild-independent
-  name          String
+  name          String         @unique
+  server        String? // realm, when known (informational only — NOT part of identity)
+  region        String? // "EU", "US" — informational
+  wclId         Int? // WCL character.id when known (optional; not the identity key)
   classSlug     String?
+  role          String? // "dps" | "healer" | "tank" from table.playerDetails; picks parse metric
   memberships   Membership[]
   parses        Parse[]
   pullPresences PullPresence[] // death data: see death-metric.md §4
@@ -64,47 +71,55 @@ model Encounter {
   @@index([tierId])
 }
 
-// "player raided in this guild during this tier" — drives guild view + tier switcher
+// "player raided in this guild during this tier" — drives guild view + tier switcher.
+// Also holds the tier-level parse averages from zoneRankings (bestPerformanceAverage etc).
 model Membership {
-  id       Int    @id @default(autoincrement())
-  playerId Int
-  player   Player @relation(fields: [playerId], references: [id])
-  guildId  Int
-  guild    Guild  @relation(fields: [guildId], references: [id])
-  tierId   Int
-  tier     Tier   @relation(fields: [tierId], references: [id])
+  id            Int    @id @default(autoincrement())
+  playerId      Int
+  player        Player @relation(fields: [playerId], references: [id])
+  guildId       Int
+  guild         Guild  @relation(fields: [guildId], references: [id])
+  tierId        Int
+  tier          Tier   @relation(fields: [tierId], references: [id])
+  bestAvg       Float? // zoneRankings bestPerformanceAverage (tier-level best parse avg)
 
   @@unique([playerId, guildId, tierId])
   @@index([guildId, tierId])
 }
 
+// One row per (player, tier, boss) from characterData.character.zoneRankings (M3 finding).
+// zoneRankings gives per-boss best% + median% + amount + spec + kills, aggregated over the
+// tier — richer and more complete than the per-fight report.rankings slice.
 model Parse {
-  id             Int      @id @default(autoincrement())
-  playerId       Int
-  player         Player   @relation(fields: [playerId], references: [id])
-  guildId        Int // guild the parse was EARNED with
-  guild          Guild    @relation(fields: [guildId], references: [id])
-  tierId         Int
-  tier           Tier     @relation(fields: [tierId], references: [id])
-  encounterId    Int
-  encounterName  String
-  difficulty     String // e.g. "Mythic", "Heroic"
-  specName       String?
-  metric         String // "dps" | "hps"
-  percentile     Float? // parse % (0-100)
-  rankPercentile Float?
-  amount         Float? // raw dps/hps
-  updatedAt      DateTime @updatedAt
+  id            Int      @id @default(autoincrement())
+  playerId      Int
+  player        Player   @relation(fields: [playerId], references: [id])
+  guildId       Int // guild the parse was EARNED with (leaderboard attribution)
+  guild         Guild    @relation(fields: [guildId], references: [id])
+  tierId        Int
+  tier          Tier     @relation(fields: [tierId], references: [id])
+  encounterId   Int
+  encounterName String
+  difficulty    Int // 5 = Mythic
+  metric        String // "dps" | "hps" (the metric zoneRankings ranked this boss by)
+  specName      String? // best spec on this boss
+  bestPercent   Float? // best parse % (0-100) — the only per-boss number we track
+  totalKills    Int      @default(0)
+  updatedAt     DateTime @updatedAt
 
-  @@unique([playerId, tierId, encounterId, difficulty, specName, metric])
-  @@index([tierId, metric, percentile]) // leaderboard: best parses per tier
+  @@unique([playerId, tierId, encounterId])
+  @@index([tierId, bestPercent]) // leaderboard: best parses per tier
 }
 
 // -----------------------------------------------------------------------------
 // Death data (death-metric.md §4): stored raw, metric computed on read.
 // -----------------------------------------------------------------------------
 
-// One row per progress pull we ingested (raw fact).
+// One row per UNIQUE progress pull (death-metric.md §9). Two uploaders logging the same raid
+// night produce duplicate reports; we dedupe so each real pull is counted once. Dedup key:
+// same encounterId + absoluteStart within a small window (done in code at ingest, since a
+// fuzzy time window can't be a DB unique constraint). On collision we keep the richer version
+// (more deaths/presences). reportCode/fightId record which log won.
 model ProgressPull {
   id            Int            @id @default(autoincrement())
   guildId       Int
@@ -114,14 +129,16 @@ model ProgressPull {
   encounterId   Int
   encounterName String
   difficulty    Int // 5 = Mythic
-  reportCode    String
-  fightId       Int
-  startTime     BigInt // report/fight start (ms epoch)
+  reportCode    String // the log this pull's data came from (the winner on dedup)
+  fightId       Int // fight id within reportCode
+  startTime     BigInt // ABSOLUTE pull start (report.startTime + fight.startTime), ms epoch
+  deathCount    Int            @default(0) // cached for the "prefer more-detailed" dedup rule
+  presenceCount Int            @default(0)
   deaths        PullDeath[]
   presences     PullPresence[]
 
-  @@unique([reportCode, fightId])
   @@index([guildId, tierId, encounterId])
+  @@index([encounterId, startTime]) // dedup lookup: same boss near same time
 }
 
 // Who was present in a given pull (composition).

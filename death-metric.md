@@ -192,15 +192,61 @@ stored column. Because computing over all pulls on every request is expensive:
 - Leaderboard entries still carry **guild attribution** (which guild the player was in for
   those pulls) per the v2 requirement — take it from `ProgressPull.guildId`.
 
-## 8. Known limitations / validation TODOs (resolve during M2–M4 with live creds)
+## 8. Validation findings (RESOLVED against live API in M3, guild 572215)
 
-1. `progressRace[0]` indexing — confirm it returns the right guild+tier entry.
-2. Report-granularity progress detection can include a few post-first-kill pulls from a report
-   that straddles the kill. Acceptable for v1; note it.
-3. `deathTime` units and origin (from fight start vs. absolute epoch) — confirm from a real
-   `table` payload and store consistently; the mass-death window math depends on it.
-4. Actor identity in `deathEvents`/`composition` — capture stable id if present (§5).
-5. Rate-limit cost: step 4 issues **one query per progress fight**. For a guild with hundreds
-   of progress pulls this is heavy — batch fights per report where the API allows, and let the
-   backfill worker's rate-limit floor (`start.md` §9) throttle it. Log point spend.
+All M2–M4 TODOs were validated against real payloads (zones 44 "Manaforge Omega" and 46):
+
+1. ✅ **`progressRace` is `array[1]`** for a single guild — `progressRace[0]` is correct. Each
+   `encounters[]` entry has `id`, `name`, `isKilled`, **`killedAtTimestamp`** (epoch ms, or the
+   boss is not killed), and `pullCount`. Use `killedAtTimestamp` for the progress cutoff.
+2. ✅ **Progress detection is FIGHT-level and tier-scoped.** `progressRace` MUST be called with
+   `zoneID` + `difficulty` (without them it returns the guild's *current* tier, not the one
+   being ingested — this was a real bug). A fight is progress when its ABSOLUTE start
+   (`report.startTime + fight.startTime`) is `<= killedAtTimestamp` (before AND including the
+   kill pull), or the boss was never killed. Verified: stored pull counts match WCL's own
+   per-boss `pullCount` almost exactly.
+3. ✅ **`deathTime` is FIGHT-RELATIVE milliseconds** (e.g. 3411, 9446, 13439 = ms since pull
+   start), NOT epoch. The mass-death window math (`deathTime <= firstDeathTime + W`) works
+   directly on these values. Store as-is.
+4. **Player identity — keyed by character NAME only (project decision).** `Player` is unique on
+   `name`. `server`/`region` are stored (informational) but NOT part of identity.
+   - **Server source:** `table.playerDetails.{dps,tanks,healers}[]` carries per-player `server`
+     + `region` (composition/deathEvents do NOT). The death phase captures it there and stores
+     it on the `Player`, so the parse phase can look each character up on its OWN realm.
+   - **Trade-off (accepted):** a rename, or two different-realm characters sharing a name, can
+     merge/split incorrectly. Fine for a guild-scoped dashboard. `Player.wclId` is optional.
+5. ✅ **Rate-limit cost confirmed:** `report.table(fightIDs)` ≈ **~10 points per call**, by far
+   the most expensive step (one call per progress fight). `report.rankings` and `reports`/
+   `progressRace` are cheap (~1–3 pts). Batch fights per `table` call where possible and let the
+   backfill worker's rate-limit floor (`start.md` §9) throttle it. Log point spend each fetch.
+
+### Parse data source (FINAL — changed during M3)
+Parses come from **`characterData.character.zoneRankings(zoneID, difficulty)`**, one call per
+character, NOT from `report.rankings` (which only returns a top-N slice per fight). zoneRankings
+gives, for the whole tier: `bestPerformanceAverage` (tier-level), and per-boss `rankings[]` with
+`encounter{id,name}`, `rankPercent` (best %), `bestSpec`, `totalKills`. We store only **best %
+per boss** (`Parse.bestPercent`) and the **tier best-average** (`Membership.bestAvg`) — median
+and raw-amount were intentionally dropped as unneeded.
+
+### Two-phase, decoupled ingestion (FINAL architecture)
+Ingestion is split into two INDEPENDENT, idempotent functions so either can run/re-run without
+redoing the other's work:
+- **`ingestDeaths(guild, tier)`** — expensive (~10 pts per progress fight via `table`). Stores
+  raw pulls + presence + unfiltered deaths; captures each player's real server.
+- **`ingestParses(guild, tier)`** — cheap (~1 pt per player). Reads the roster (memberships)
+  and fetches each player's `zoneRankings` on their own realm.
+
+### Duplicate-log dedup (FINAL)
+Two uploaders logging the same night produce duplicate pulls. Dedup key: same `encounterId` +
+absolute start within **30s**; on a match keep the recording with more deaths+presences. Caught
+269 duplicates in one real tier — a third of raw pulls.
+
+### Encounter whitelist (FINAL)
+`reports(zoneID)` can return non-raid fights (Mythic+ dungeon bosses). Ingestion filters fights
+to the tier's real boss encounters (synced into the `Encounter` table), dropping the leak.
+
+### Schema (as built in M3)
+`Player`: unique on `name`; `server`/`region` optional. `Parse`: `[playerId,tierId,encounterId]`
+unique, holds `bestPercent` + `specName` + `totalKills`. `Membership`: holds `bestAvg`.
+`ProgressPull`: `startTime` = absolute epoch, `deathCount`/`presenceCount` cached for dedup.
 ```

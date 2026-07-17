@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "m2": "tsx src/scripts/m2.ts",
+    "m3:deaths": "tsx src/scripts/m3-deaths.ts",
+    "m3:parses": "tsx src/scripts/m3-parses.ts",
+    "stats": "tsx src/scripts/stats.ts",
+    "stats:boss": "tsx src/scripts/statsBoss.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "migrate": "dotenv -e ../../.env -- prisma migrate dev",
