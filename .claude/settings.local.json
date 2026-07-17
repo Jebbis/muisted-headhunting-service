@@ -8,7 +8,11 @@
       "Bash(cp warcraftlogs-dashboard/apps/backend/src/index.ts apps/backend/src/index.ts)",
       "Bash(cp warcraftlogs-dashboard/apps/backend/src/env.ts   apps/backend/src/env.ts)",
       "Bash(cp warcraftlogs-dashboard/apps/backend/src/db.ts    apps/backend/src/db.ts)",
-      "Bash(npx tsc *)"
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(nohup npm run backend:dev)",
+      "Bash(echo \"pid $!\")",
+      "Read(//tmp/**)"
     ]
   }
 }

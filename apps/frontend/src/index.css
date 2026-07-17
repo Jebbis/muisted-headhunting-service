@@ -1,0 +1,205 @@
+/* WCL Guild Dashboard — design system.
+   Direction: Precision & Density (dark). Power-user raid analytics: monochrome structure,
+   monospace numbers, one accent (amber/gold — WoW-ish), color only for meaning. */
+
+:root {
+  /* cool near-black foundation */
+  --bg:        #0d0f12;
+  --surface:   #14171c;
+  --surface-2: #191d23;
+  --border:    rgba(255, 255, 255, 0.07);
+  --border-2:  rgba(255, 255, 255, 0.12);
+
+  /* text contrast ladder */
+  --fg:        #e7e9ec;
+  --secondary: #a8adb6;
+  --muted:     #6f7680;
+  --faint:     #474d56;
+
+  /* single accent + meaning colors */
+  --accent:    #e0a84e;   /* amber/gold */
+  --accent-dim:#8a6a2e;
+  --good:      #4ba872;   /* low deaths / high parse */
+  --bad:       #c85c5c;   /* high deaths */
+  --warn:      #c9a24a;
+
+  --radius:    6px;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration: none; }
+
+/* --- layout --- */
+.app { display: flex; min-height: 100%; }
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  border-right: 0.5px solid var(--border);
+  padding: 20px 12px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.brand {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 15px;
+  padding: 4px 8px 20px;
+  display: flex; align-items: center; gap: 8px;
+}
+.brand .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+.nav-item {
+  display: block;
+  padding: 7px 8px;
+  border-radius: var(--radius);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 2px;
+  transition: background 150ms cubic-bezier(0.25,1,0.5,1), color 150ms;
+}
+.nav-item:hover { background: var(--surface-2); color: var(--fg); }
+.nav-item.active { background: var(--surface-2); color: var(--fg); }
+
+.main { flex: 1; min-width: 0; padding: 28px 32px 64px; max-width: 1100px; }
+
+/* --- page header --- */
+.page-head { margin-bottom: 24px; }
+.page-title { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+.page-sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.breadcrumb { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.breadcrumb a:hover { color: var(--fg); }
+
+/* --- cards --- */
+.card {
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.card + .card { margin-top: 16px; }
+.card-head {
+  padding: 12px 16px;
+  border-bottom: 0.5px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+  text-transform: uppercase; color: var(--secondary);
+}
+
+/* --- tables --- */
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left;
+  font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--muted);
+  padding: 8px 16px;
+  border-bottom: 0.5px solid var(--border);
+  white-space: nowrap;
+}
+th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td {
+  padding: 9px 16px;
+  border-bottom: 0.5px solid var(--border);
+  font-size: 13px;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { transition: background 120ms; }
+tbody tr:hover { background: var(--surface-2); }
+.row-link { cursor: pointer; }
+
+.rank { color: var(--faint); font-family: var(--mono); width: 32px; }
+.pname { font-weight: 500; }
+.pname:hover { color: var(--accent); }
+
+/* --- badges / meters --- */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 7px; border-radius: 4px;
+  font-size: 11px; font-weight: 500;
+  background: var(--surface-2); color: var(--secondary);
+  border: 0.5px solid var(--border);
+}
+.pill { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* parse % color scale (Warcraft Logs bracket colors) */
+.p-100  { color: #e5cc80; }   /* 100   */
+.p-99   { color: #e268a8; }   /* 99    */
+.p-95   { color: #ff8000; }   /* 95-98 */
+.p-75   { color: #a335ee; }   /* 75-94 */
+.p-50   { color: #0070ff; }   /* 50-74 */
+.p-25   { color: #1eff00; }   /* 25-49 */
+.p-0    { color: #666;    }   /* 0-24  */
+.p-none { color: var(--faint); }
+
+/* death rate: higher = worse (red), lower = fine */
+.d-hi { color: var(--bad); }
+.d-mid{ color: var(--warn); }
+.d-lo { color: var(--secondary); }
+
+/* --- controls --- */
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.select {
+  position: relative;
+  display: inline-flex; align-items: center; white-space: nowrap;
+}
+.select select {
+  appearance: none; -webkit-appearance: none;
+  background: var(--surface); color: var(--fg);
+  border: 0.5px solid var(--border-2); border-radius: var(--radius);
+  padding: 6px 28px 6px 10px;
+  font-family: var(--sans); font-size: 13px; font-weight: 500;
+  cursor: pointer;
+}
+.select::after {
+  content: "▾"; position: absolute; right: 10px; color: var(--muted);
+  pointer-events: none; font-size: 10px;
+}
+.seg {
+  display: inline-flex; border: 0.5px solid var(--border-2); border-radius: var(--radius);
+  overflow: hidden;
+}
+.seg button {
+  background: var(--surface); color: var(--secondary);
+  border: none; padding: 6px 12px; font-size: 13px; font-weight: 500; cursor: pointer;
+  font-family: var(--sans);
+}
+.seg button + button { border-left: 0.5px solid var(--border); }
+.seg button.active { background: var(--surface-2); color: var(--fg); }
+.seg button:hover:not(.active) { color: var(--fg); }
+
+.settings-bar {
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--surface); border: 0.5px solid var(--border);
+  border-radius: var(--radius); margin-bottom: 16px;
+}
+.setting { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--secondary); }
+.setting label { color: var(--muted); }
+.setting input[type="range"] { accent-color: var(--accent); width: 90px; }
+.setting .val { font-family: var(--mono); color: var(--fg); min-width: 28px; }
+
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.tile { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tile .v { font-size: 22px; font-weight: 600; font-family: var(--mono); margin-top: 4px; letter-spacing: -0.01em; }
+
+.empty { color: var(--muted); padding: 40px; text-align: center; font-size: 13px; }
+.loading { color: var(--faint); padding: 40px; text-align: center; font-size: 13px; }
+
+/* mini bar for death rate */
+.bar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent-dim); vertical-align: middle; }

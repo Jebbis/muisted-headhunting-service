@@ -3,6 +3,10 @@ import { env } from "./env.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { healthRoutes } from "./routes/health.js";
+import { tierRoutes } from "./routes/tiers.js";
+import { guildRoutes } from "./routes/guilds.js";
+import { playerRoutes } from "./routes/players.js";
+import { leaderboardRoutes } from "./routes/leaderboards.js";
 import { disconnectDb } from "./db.js";
 
 async function main(): Promise<void> {
@@ -13,9 +17,14 @@ async function main(): Promise<void> {
 
   await app.register(healthRoutes);
 
+  // M6 read API (Postgres only; never calls WCL).
+  await app.register(tierRoutes);
+  await app.register(guildRoutes);
+  await app.register(playerRoutes);
+  await app.register(leaderboardRoutes);
+
   // TODO(M4): register write routes (POST /api/guilds) behind a future auth guard.
   // TODO(M4): start backfill worker.  TODO(M5): start node-cron scheduler.
-  // TODO(M6): register read routes (guilds, players, leaderboards, tiers).
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`${signal} received, shutting down`);

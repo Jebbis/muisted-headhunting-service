@@ -1,16 +1,18 @@
-// Shared cross-boundary types (start.md §13). The backend produces these; the frontend
-// consumes them. Never duplicate these shapes on either side — import from @wcl/shared.
+// Shared cross-boundary types. The backend produces these; the frontend consumes them.
+// Never duplicate these shapes on either side — import from @wcl/shared. These match the
+// M3 data model (name-keyed players, zoneRankings parses, read-time death metric).
 
 // ---------------------------------------------------------------------------
-// Domain enums / unions
+// Enums / unions
 // ---------------------------------------------------------------------------
 
 export type TrackingStatus = "pending" | "active" | "error";
 export type Metric = "dps" | "hps";
+export type Role = "dps" | "healer" | "tank";
 export type LeaderboardMetric = "parses" | "deaths";
 
 // ---------------------------------------------------------------------------
-// Core entities (as returned by the read API — not the raw Prisma rows)
+// Core entities
 // ---------------------------------------------------------------------------
 
 export interface Tier {
@@ -18,6 +20,13 @@ export interface Tier {
   wclZoneId: number;
   name: string;
   expansion: string | null;
+  sortOrder: number;
+  encounters: EncounterInfo[];
+}
+
+export interface EncounterInfo {
+  wclId: number;
+  name: string;
   sortOrder: number;
 }
 
@@ -29,109 +38,108 @@ export interface GuildSummary {
   region: string;
   faction: string | null;
   trackingStatus: TrackingStatus;
-  lastFetchedAt: string | null; // ISO date
+  lastFetchedAt: string | null; // ISO
 }
 
 export interface PlayerSummary {
   id: number;
-  wclId: number;
   name: string;
   classSlug: string | null;
+  server: string | null;
+  role: Role | null;
 }
 
-export interface ParseEntry {
+// A player's best parse on one boss (from zoneRankings).
+export interface BossParse {
   encounterId: number;
   encounterName: string;
-  difficulty: string;
-  specName: string | null;
   metric: Metric;
-  percentile: number | null;
-  rankPercentile: number | null;
-  amount: number | null;
-  // Guild the parse was earned with (leaderboard attribution).
-  guild: { id: number; name: string };
+  specName: string | null;
+  bestPercent: number | null;
+  totalKills: number;
 }
 
-// Computed death metric for a scope (tier-overall or one boss). See death-metric.md §3.
-export interface DeathMetric {
-  encounterId: number | null; // null = tier-overall
-  encounterName: string | null;
+// Computed death metric for a player in a scope (tier-overall or one boss).
+export interface DeathStat {
   pullsPresent: number;
   countedDeaths: number;
-  diedFirstCount: number;
-  deathRate: number | null; // countedDeaths / pullsPresent, or null when pullsPresent === 0
+  diedFirst: number;
+  deathRate: number | null; // %, or null when never present
 }
 
-// The death-metric settings actually applied to a computation (echoed back so the client
-// knows what thresholds produced the numbers). See death-metric.md §6.
+// The death-metric settings that produced a computation (echoed back).
 export interface DeathSettings {
   cutoffAfterDeaths: number;
   massDeathCount: number;
   massDeathWindowMs: number;
-  difficulty: number;
 }
 
 // ---------------------------------------------------------------------------
-// API response shapes
+// API responses
 // ---------------------------------------------------------------------------
 
 export interface HealthResponse {
   status: "ok";
-  time: string; // ISO
+  time: string;
 }
 
 export type TiersResponse = Tier[];
-
 export type GuildListResponse = GuildSummary[];
 
+// GET /api/guilds/:id?tier=&encounter=&cutoff=&massCount=&massWindow=
 export interface GuildDetailResponse {
   guild: GuildSummary;
-  tier: Tier | null; // the tier this view is scoped to (null if guild has no data yet)
-  players: Array<{
-    player: PlayerSummary;
-    parses: ParseEntry[];
-    death: DeathMetric; // scoped to tier, or to `encounter` if the query narrowed it
-  }>;
+  tier: Tier | null;
+  encounterId: number | null; // scope: null = tier-overall, else the boss
+  totalPulls: number;
+  excludedPulls: number;
+  avgDeathRate: number | null; // guild-wide death% for this scope (total deaths / total presences)
   deathSettings: DeathSettings;
+  players: GuildPlayerRow[];
 }
 
+export interface GuildPlayerRow {
+  player: PlayerSummary;
+  death: DeathStat;
+  parseAvg: number | null; // tier best-performance average
+}
+
+// GET /api/players/:id
 export interface PlayerDetailResponse {
   player: PlayerSummary;
-  // History grouped by tier.
-  tiers: Array<{
-    tier: Tier;
-    parses: ParseEntry[];
-    deathOverall: DeathMetric;
-    deathByBoss: DeathMetric[];
-  }>;
   deathSettings: DeathSettings;
+  tiers: PlayerTierRow[];
 }
 
-export interface LeaderboardParseEntry {
-  rank: number;
-  player: PlayerSummary;
-  guild: { id: number; name: string };
-  best: ParseEntry; // the single best parse backing this rank
+export interface PlayerTierRow {
+  tier: Tier;
+  guild: { id: number; name: string } | null;
+  parseAvg: number | null;
+  deathOverall: DeathStat;
+  bosses: Array<{
+    encounterId: number;
+    encounterName: string;
+    parse: BossParse | null;
+    death: DeathStat;
+  }>;
 }
 
-export interface LeaderboardDeathEntry {
-  rank: number;
-  player: PlayerSummary;
-  guild: { id: number; name: string };
-  death: DeathMetric;
-}
-
+// GET /api/leaderboards?tier=&metric=parses|deaths
 export interface LeaderboardResponse {
   tier: Tier;
   metric: LeaderboardMetric;
-  parseEntries?: LeaderboardParseEntry[];
-  deathEntries?: LeaderboardDeathEntry[];
-  deathSettings?: DeathSettings;
+  deathSettings: DeathSettings;
+  entries: LeaderboardEntry[];
 }
 
-// POST /api/guilds request body.
+export interface LeaderboardEntry {
+  rank: number;
+  player: PlayerSummary;
+  guild: { id: number; name: string };
+  value: number; // parseAvg % (parses) or deathRate % (deaths)
+  detail: DeathStat | null; // populated for the deaths board
+}
+
 export interface AddGuildRequest {
   wclId: number;
-  region?: string;
-  serverSlug?: string;
 }
