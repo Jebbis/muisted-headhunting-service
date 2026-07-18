@@ -28,7 +28,6 @@ const schema = z.object({
         .map((x) => Number(x)),
     )
     .pipe(z.array(z.number().int().positive()).min(1)),
-  BACKFILL_TIERS: z.coerce.number().int().positive().default(3),
   // Persistent backfill worker: when true, runs in-process and continuously drains pending
   // guilds. Off by default (use `npm run backfill` manually during dev).
   BACKFILL_ENABLED: z

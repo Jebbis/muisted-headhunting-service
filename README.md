@@ -75,7 +75,81 @@ Verify:
 Built in order (see `start.md` §12): **M1 scaffold** ✅ · M2 WCL auth + tiers · M3 ingestion ·
 M4 add-guild + backfill · M5 scheduler · M6 read API · M7 frontend · M8 deployment config.
 
-## Adding a guild (M4+, not yet available)
+## Adding a guild
 
-Once M4 lands: `POST /api/guilds` with a WCL guild id inserts a pending guild and enqueues a
-historical backfill of the recent tiers. It does **not** fetch live on the request path.
+Use the **Add guild** form on the Guilds page (name + realm + region), or `POST /api/guilds`
+with `{ "name", "realm", "region" }` (or `{ "wclId" }`). The guild is resolved against WCL and
+stored as `pending`; the backfill worker ingests it (it does **not** fetch on the request path).
+
+Backend scripts (run from `apps/backend`, e.g. `npm run seed:guilds -w @wcl/backend`):
+
+- `seed:guilds` — resolve + add the curated guild list
+- `backfill` — drain all `pending` guilds now (deaths + parses)
+- `refresh` — refresh all `active` guilds now (what the daily scheduler runs)
+- `pull:zone -- <zoneId> <wclGuildId>...` — ingest one zone for specific guilds
+
+---
+
+## Production deployment
+
+The app ships as three containers — **Postgres + Fastify backend + Caddy** — via
+`docker-compose.prod.yml`. Caddy serves the built React SPA and reverse-proxies `/api` to the
+backend, with automatic HTTPS. It runs on any Docker-capable Linux server (a DigitalOcean
+Droplet, Hetzner/Linode/Vultr VPS, etc.).
+
+### Files
+
+- `docker-compose.prod.yml` — the three-service stack
+- `apps/backend/Dockerfile` — multi-stage backend image (builds shared + backend, runs
+  `prisma migrate deploy` on start, then boots the API + scheduler + backfill worker)
+- `Caddyfile` — SPA static serving + `/api` reverse proxy + Let's Encrypt HTTPS
+- `.env.prod.example` — production env template
+
+### Steps
+
+1. **Provision a server** (e.g. an Ubuntu DigitalOcean Droplet) and install Docker + the
+   compose plugin.
+2. **Point DNS** — an `A` record for your domain → the server's IP.
+3. **Clone the repo** onto the server.
+4. **Create `.env.prod`**: `cp .env.prod.example .env.prod` and fill in real values
+   (Postgres password, `DATABASE_URL` using the `db` host, WCL client id/secret, tracked
+   zones). `.env.prod` is git-ignored and lives only on the server.
+5. **Set your domain** in `Caddyfile` (replace `your-domain.com`).
+6. **Build the frontend** so Caddy has static files to serve:
+   ```bash
+   npm ci && npm run shared:build && npm run build -w @wcl/frontend
+   ```
+   This produces `apps/frontend/dist`, which the compose file mounts into Caddy.
+7. **Launch**:
+   ```bash
+   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+   ```
+   On first start the backend applies migrations automatically. Check logs to confirm the
+   scheduler/backfill logged their first activity:
+   ```bash
+   docker compose -f docker-compose.prod.yml logs -f backend
+   ```
+8. Visit `https://your-domain.com` — HTTPS is issued automatically once DNS resolves.
+
+### ⚠️ Never run `docker compose down -v` in production
+
+The `-v` flag deletes named volumes — including `pgdata`, i.e. the entire database. Plain
+`docker compose -f docker-compose.prod.yml down` (no `-v`) stops the stack but keeps your data.
+Postgres data lives in a named volume mounted at `/var/lib/postgresql`, so it survives
+container rebuilds and image upgrades.
+
+### Backups (optional)
+
+The data is a refetchable cache of Warcraft Logs, but re-ingesting spends rate-limit budget and
+time. A periodic `pg_dump` off-box is cheap insurance:
+
+```bash
+docker compose -f docker-compose.prod.yml exec db pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" \
+  | gzip > backup-$(date +%F).sql.gz
+```
+
+### Alternative: managed database
+
+To offload Postgres later, point `DATABASE_URL` at a managed Postgres (e.g. DO Managed
+Database) and remove the `db` service + `pgdata` volume from the compose file. Keep the app and
+DB in the same region so internal traffic stays free.

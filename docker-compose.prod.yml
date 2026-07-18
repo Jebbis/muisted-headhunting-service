@@ -1,0 +1,69 @@
+# Production stack: Postgres + Fastify backend (API + scheduler + backfill) + Caddy (SPA + TLS).
+# Run on the server:  docker compose -f docker-compose.prod.yml up -d --build
+# Reads variables from .env.prod (see .env.prod.example). NEVER run `down -v` in production —
+# the -v flag deletes the named pgdata volume and therefore the database.
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # postgres:18+ stores data in a versioned subdir; mount the PARENT, not /data.
+      # This named volume persists across container rebuilds/upgrades.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Not exposed to the internet — only the backend reaches it over the compose network.
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      WCL_CLIENT_ID: ${WCL_CLIENT_ID}
+      WCL_CLIENT_SECRET: ${WCL_CLIENT_SECRET}
+      FETCH_CRON: ${FETCH_CRON}
+      TRACKED_ZONE_IDS: ${TRACKED_ZONE_IDS}
+      RATE_LIMIT_FLOOR: ${RATE_LIMIT_FLOOR}
+      DEATH_CUTOFF_AFTER: ${DEATH_CUTOFF_AFTER}
+      DEATH_MASS_COUNT: ${DEATH_MASS_COUNT}
+      DEATH_MASS_WINDOW_MS: ${DEATH_MASS_WINDOW_MS}
+      DEATH_DIFFICULTY: ${DEATH_DIFFICULTY}
+      # Background jobs — on in production so data refreshes without manual runs.
+      BACKFILL_ENABLED: ${BACKFILL_ENABLED}
+      BACKFILL_POLL_SECONDS: ${BACKFILL_POLL_SECONDS}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED}
+      PORT: "3001"
+    expose:
+      - "3001" # internal only; Caddy proxies to it. No host port.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./apps/frontend/dist:/srv/frontend:ro # built SPA (run the frontend build before up)
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

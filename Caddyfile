@@ -1,0 +1,21 @@
+# Caddy: serves the built React SPA and reverse-proxies /api to the backend.
+# Automatic HTTPS via Let's Encrypt — just needs a real domain pointed at this server.
+#
+# Replace `your-domain.com` with your domain. For a quick IP-only test (no HTTPS), replace
+# the whole site label with `:80`.
+
+your-domain.com {
+	# API → Fastify backend (compose service "backend" on port 3001).
+	handle /api/* {
+		reverse_proxy backend:3001
+	}
+
+	# Everything else → the SPA. try_files gives client-side routing (deep links work).
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+
+	encode gzip
+}

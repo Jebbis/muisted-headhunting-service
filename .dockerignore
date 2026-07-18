@@ -1,0 +1,11 @@
+# Keep the Docker build context small and safe.
+**/node_modules
+**/dist
+**/.env
+**/.env.prod
+**/*.local
+.git
+.gitignore
+*.md
+apps/frontend/dist
+scratch_shots
