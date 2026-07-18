@@ -10,6 +10,7 @@
 import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { getRateLimitData, logRateLimit } from "../wcl/client.js";
+import { syncTrackedTiers } from "../wcl/tiers.js";
 import { refreshGuild } from "./shared.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,6 +25,7 @@ export function stopBackfill(): void {
 // Drain all currently-pending guilds once (oldest first). Returns how many were processed.
 export async function drainPending(): Promise<number> {
   let count = 0;
+  let tiersSynced = false;
   for (;;) {
     if (stopRequested) break;
     const guild = await prisma.guild.findFirst({
@@ -31,6 +33,12 @@ export async function drainPending(): Promise<number> {
       orderBy: { createdAt: "asc" },
     });
     if (!guild) break;
+    // Ensure the tier catalog (zones + encounters) exists before the first ingest — a fresh
+    // deploy has an empty Tier table, and ingestion requires it. Sync once per drain pass.
+    if (!tiersSynced) {
+      await syncTrackedTiers();
+      tiersSynced = true;
+    }
     await refreshGuild(guild.id, guild.wclId, guild.name, "backfill");
     count += 1;
   }

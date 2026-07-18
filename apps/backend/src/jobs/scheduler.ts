@@ -8,6 +8,7 @@ import cron from "node-cron";
 import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { getRateLimitData, logRateLimit } from "../wcl/client.js";
+import { syncTrackedTiers } from "../wcl/tiers.js";
 import { refreshGuild } from "./shared.js";
 
 let task: cron.ScheduledTask | null = null;
@@ -27,6 +28,7 @@ export async function refreshActiveGuilds(): Promise<number> {
     });
     console.log(`[scheduler] refreshing ${guilds.length} active guild(s)`);
     logRateLimit("scheduler-start", await getRateLimitData());
+    if (guilds.length > 0) await syncTrackedTiers(); // keep the tier catalog current
     let done = 0;
     for (const g of guilds) {
       await refreshGuild(g.id, g.wclId, g.name, "scheduler");
