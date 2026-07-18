@@ -198,6 +198,12 @@ th[aria-sort="descending"] { color: var(--accent); }
 .setting input[type="range"] { accent-color: var(--accent); width: 90px; }
 .setting .val { font-family: var(--mono); color: var(--fg); min-width: 28px; }
 
+/* a single filter/setting rendered as its own bordered block (used in the controls row) */
+.setting-block {
+  padding: 6px 12px; background: var(--surface);
+  border: 0.5px solid var(--border-2); border-radius: var(--radius);
+}
+
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .tile { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }

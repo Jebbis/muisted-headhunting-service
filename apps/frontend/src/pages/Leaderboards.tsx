@@ -15,6 +15,8 @@ export function Leaderboards() {
   // Max death-rate filter (client-side): hide players above this % death ratio. 50 = show all.
   const MAX_DEATH = 50;
   const [maxDeath, setMaxDeath] = useState(MAX_DEATH);
+  // Min pulls filter (client-side): hide players with fewer pulls present in the tier.
+  const [minPulls, setMinPulls] = useState(0);
 
   const tiers = useAsync(() => api.tiers(), []);
   const { data, error, loading } = useAsync(() => api.leaderboard({ tierId }), [tierId]);
@@ -32,12 +34,13 @@ export function Leaderboards() {
 
   const sorted = useMemo(() => {
     const rows = data?.entries ?? [];
-    // Max death-rate filter: keep players whose death rate is <= maxDeath. At the max (25)
-    // everyone passes (including null death rates); below it, nulls are excluded.
-    const filtered =
-      maxDeath < MAX_DEATH
-        ? rows.filter((e) => e.death.deathRate != null && e.death.deathRate <= maxDeath)
-        : rows;
+    // Filters: max death-rate (keep <= maxDeath; nulls excluded once below max) and min pulls.
+    const filtered = rows.filter((e) => {
+      if (minPulls > 0 && e.death.pullsPresent < minPulls) return false;
+      if (maxDeath < MAX_DEATH && (e.death.deathRate == null || e.death.deathRate > maxDeath))
+        return false;
+      return true;
+    });
     const copy = [...filtered];
     const val = (e: (typeof rows)[number]) =>
       sort === "parse" ? e.parseAvg : e.death.deathRate;
@@ -50,7 +53,7 @@ export function Leaderboards() {
       return dir === "asc" ? av - bv : bv - av;
     });
     return copy;
-  }, [data, sort, dir, maxDeath]);
+  }, [data, sort, dir, maxDeath, minPulls]);
 
   const th = (key: SortKey, label: string) => (
     <th
@@ -80,17 +83,23 @@ export function Leaderboards() {
             ))}
           </select>
         </div>
-        <div className="setting" style={{ padding: "6px 12px", background: "var(--surface)", border: "0.5px solid var(--border-2)", borderRadius: "var(--radius)" }}>
+        <div className="setting setting-block">
           <label>Max death %</label>
           <input type="range" min={0} max={MAX_DEATH} step={0.5} value={maxDeath}
             onChange={(e) => setMaxDeath(Number(e.target.value))} />
           <span className="val">{maxDeath}%</span>
         </div>
+        <div className="setting setting-block">
+          <label>Min pulls</label>
+          <input type="range" min={0} max={200} step={5} value={minPulls}
+            onChange={(e) => setMinPulls(Number(e.target.value))} />
+          <span className="val">{minPulls}</span>
+        </div>
       </div>
 
       <div className="card">
         <div className="card-head">
-          <span>Players{maxDeath < MAX_DEATH ? ` · ${sorted.length} ≤ ${maxDeath}% deaths` : ""}</span>
+          <span>Players{maxDeath < MAX_DEATH || minPulls > 0 ? ` · ${sorted.length} shown` : ""}</span>
           <span style={{ textTransform: "none", color: "var(--muted)" }}>{data?.tier.name}</span>
         </div>
         <table>
