@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import type { DeathSettings } from "@wcl/shared";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
-import { Parse, Death, DeathBar, RoleTag, deathClass, fmtPct } from "../ui";
+import { Parse, Death, DeathBar, RoleTag, deathClass, fmtPct, SkeletonRows, SkeletonTiles } from "../ui";
 
 const DEFAULTS: DeathSettings = { cutoffAfterDeaths: 2, massDeathCount: 5, massDeathWindowMs: 3000 };
 
@@ -86,7 +86,9 @@ export function GuildDetail() {
       </div>
 
       {/* summary tiles */}
-      {data && data.tier && (
+      {loading ? (
+        <SkeletonTiles count={4} />
+      ) : data && data.tier ? (
         <div className="stat-tiles">
           <div className="tile"><div className="k">Avg death %</div><div className="v">
             <span className={deathClass(data.avgDeathRate)}>{fmtPct(data.avgDeathRate, 1)}</span>
@@ -95,28 +97,27 @@ export function GuildDetail() {
           <div className="tile"><div className="k">Excluded (wipes)</div><div className="v">{data.excludedPulls}</div></div>
           <div className="tile"><div className="k">Raiders</div><div className="v">{data.players.length}</div></div>
         </div>
-      )}
+      ) : null}
 
       <div className="card">
         <div className="card-head"><span>Players</span><span style={{ textTransform: "none", color: "var(--muted)" }}>sorted by death rate</span></div>
-        {loading && <div className="loading">Loading…</div>}
-        {error && <div className="empty">Failed: {error}</div>}
-        {data && data.players.length === 0 && <div className="empty">No data for this scope yet.</div>}
-        {data && data.players.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th></th>
-                <th className="num">Death %</th>
-                <th className="num">Deaths</th>
-                <th className="num">Died 1st</th>
-                <th className="num">Pulls</th>
-                <th className="num">{encounterId != null ? "Parse" : "Parse avg"}</th>
-              </tr>
-            </thead>
+        <table>
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th></th>
+              <th className="num">Death %</th>
+              <th className="num">Deaths</th>
+              <th className="num">Died 1st</th>
+              <th className="num">Pulls</th>
+              <th className="num">{encounterId != null ? "Parse" : "Parse avg"}</th>
+            </tr>
+          </thead>
+          {loading ? (
+            <SkeletonRows rows={10} cols={[{ w: "45%" }, { w: "36px" }, { num: true }, { num: true }, { num: true }, { num: true }, { num: true }]} />
+          ) : (
             <tbody>
-              {data.players.map((row) => (
+              {(data?.players ?? []).map((row) => (
                 <tr key={row.player.id} className="row-link">
                   <td><Link to={`/players/${row.player.id}`} className="pname">{row.player.name}</Link></td>
                   <td><RoleTag role={row.player.role} /></td>
@@ -133,7 +134,11 @@ export function GuildDetail() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          )}
+        </table>
+        {!loading && error && <div className="empty">Failed: {error}</div>}
+        {!loading && data && data.players.length === 0 && !error && (
+          <div className="empty">No data for this scope yet.</div>
         )}
       </div>
     </>

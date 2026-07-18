@@ -27,12 +27,12 @@ export function fmtParse(p: number | null | undefined, digits = 0): string {
   return `${floored.toFixed(digits)}%`;
 }
 
-// Death rate → severity class (higher is worse).
+// Death rate → red/yellow/green by fixed thresholds: >12.5% red, 7.5-12.5% yellow, <=7.5% green.
 export function deathClass(rate: number | null | undefined): string {
-  if (rate == null) return "d-lo";
-  if (rate >= 15) return "d-hi";
-  if (rate >= 8) return "d-mid";
-  return "d-lo";
+  if (rate == null) return "d-none";
+  if (rate > 12.5) return "d-hi"; // red
+  if (rate > 7.5) return "d-mid"; // yellow
+  return "d-lo"; // green
 }
 
 export function Parse({ value, digits = 0 }: { value: number | null | undefined; digits?: number }) {
@@ -56,4 +56,49 @@ export function RoleTag({ role }: { role: string | null }) {
 
 export function metricLabel(m: Metric): string {
   return m === "hps" ? "HPS" : "DPS";
+}
+
+// --- skeleton loaders ---
+
+// A shimmer bar. `w` is a CSS width (e.g. "70%", "40px").
+export function Skel({ w = "60%" }: { w?: string }) {
+  return <span className="sk" style={{ width: w }} />;
+}
+
+// Placeholder table rows matching a real table's column layout. `cols` describes each column:
+// the shimmer width and whether it's a numeric (right-aligned) cell.
+export function SkeletonRows({
+  rows = 8,
+  cols,
+}: {
+  rows?: number;
+  cols: Array<{ w?: string; num?: boolean }>;
+}) {
+  return (
+    <tbody>
+      {Array.from({ length: rows }).map((_, r) => (
+        <tr key={r}>
+          {cols.map((c, i) => (
+            <td key={i} className={c.num ? "num" : undefined}>
+              <Skel w={c.w ?? (c.num ? "40px" : "60%")} />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  );
+}
+
+// Placeholder stat tiles (guild detail header).
+export function SkeletonTiles({ count = 4 }: { count?: number }) {
+  return (
+    <div className="sk-tiles">
+      {Array.from({ length: count }).map((_, i) => (
+        <div className="tile" key={i}>
+          <div className="k"><Skel w="50%" /></div>
+          <div className="v"><span className="sk sk-tile" /></div>
+        </div>
+      ))}
+    </div>
+  );
 }

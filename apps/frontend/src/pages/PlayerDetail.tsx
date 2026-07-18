@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
-import { Parse, Death, RoleTag, metricLabel } from "../ui";
+import { Parse, Death, RoleTag, metricLabel, SkeletonRows } from "../ui";
 
 export function PlayerDetail() {
   const { id } = useParams();
@@ -23,11 +23,25 @@ export function PlayerDetail() {
         </div>
       </div>
 
-      {loading && <div className="loading">Loading…</div>}
-      {error && <div className="empty">Failed: {error}</div>}
-      {data && data.tiers.length === 0 && <div className="empty">No tracked tier data for this player.</div>}
+      {loading && (
+        <div className="card">
+          <div className="card-head"><span><span className="sk" style={{ width: "120px" }} /></span></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Boss</th><th className="num">Parse</th><th></th>
+                <th className="num">Death %</th><th className="num">Deaths</th>
+                <th className="num">Died 1st</th><th className="num">Pulls</th>
+              </tr>
+            </thead>
+            <SkeletonRows rows={8} cols={[{ w: "55%" }, { num: true }, { w: "60px" }, { num: true }, { num: true }, { num: true }, { num: true }]} />
+          </table>
+        </div>
+      )}
+      {!loading && error && <div className="empty">Failed: {error}</div>}
+      {!loading && data && data.tiers.length === 0 && <div className="empty">No tracked tier data for this player.</div>}
 
-      {data?.tiers.map((t) => (
+      {!loading && data?.tiers.map((t) => (
         <div className="card" key={t.tier.id}>
           <div className="card-head">
             <span>{t.tier.name}</span>

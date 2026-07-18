@@ -151,10 +151,11 @@ th[aria-sort="descending"] { color: var(--accent); }
 .p-0    { color: #666;    }   /* 0-24  */
 .p-none { color: var(--faint); }
 
-/* death rate: higher = worse (red), lower = fine */
-.d-hi { color: var(--bad); }
-.d-mid{ color: var(--warn); }
-.d-lo { color: var(--secondary); }
+/* death rate thresholds: >12.5% red, 7.5-12.5% yellow, <=7.5% green */
+.d-hi   { color: #e05757; }            /* red   */
+.d-mid  { color: #d9b84a; }            /* yellow */
+.d-lo   { color: #4ba872; }            /* green  */
+.d-none { color: var(--faint); }       /* no data */
 
 /* --- controls --- */
 .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
@@ -204,6 +205,17 @@ th[aria-sort="descending"] { color: var(--accent); }
 
 .empty { color: var(--muted); padding: 40px; text-align: center; font-size: 13px; }
 .loading { color: var(--faint); padding: 40px; text-align: center; font-size: 13px; }
+
+/* --- skeletons --- */
+@keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.sk {
+  display: inline-block; height: 12px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, #23282f 37%, var(--surface-2) 63%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s cubic-bezier(0.25,1,0.5,1) infinite;
+}
+.sk-tile { height: 22px; width: 60%; margin-top: 6px; }
+.sk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
 
 /* --- add-guild form --- */
 .add-guild { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }

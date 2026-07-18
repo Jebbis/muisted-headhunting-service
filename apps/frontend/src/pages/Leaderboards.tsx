@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
-import { Parse, Death } from "../ui";
+import { Parse, Death, SkeletonRows } from "../ui";
 
 type SortKey = "parse" | "death";
 type SortDir = "asc" | "desc";
@@ -12,6 +12,9 @@ export function Leaderboards() {
   const [sort, setSort] = useState<SortKey>("parse");
   // Default direction per column: parses high→low, deaths low→high (least deaths first).
   const [dir, setDir] = useState<SortDir>("desc");
+  // Max death-rate filter (client-side): hide players above this % death ratio. 50 = show all.
+  const MAX_DEATH = 50;
+  const [maxDeath, setMaxDeath] = useState(MAX_DEATH);
 
   const tiers = useAsync(() => api.tiers(), []);
   const { data, error, loading } = useAsync(() => api.leaderboard({ tierId }), [tierId]);
@@ -29,7 +32,13 @@ export function Leaderboards() {
 
   const sorted = useMemo(() => {
     const rows = data?.entries ?? [];
-    const copy = [...rows];
+    // Max death-rate filter: keep players whose death rate is <= maxDeath. At the max (25)
+    // everyone passes (including null death rates); below it, nulls are excluded.
+    const filtered =
+      maxDeath < MAX_DEATH
+        ? rows.filter((e) => e.death.deathRate != null && e.death.deathRate <= maxDeath)
+        : rows;
+    const copy = [...filtered];
     const val = (e: (typeof rows)[number]) =>
       sort === "parse" ? e.parseAvg : e.death.deathRate;
     copy.sort((a, b) => {
@@ -41,7 +50,7 @@ export function Leaderboards() {
       return dir === "asc" ? av - bv : bv - av;
     });
     return copy;
-  }, [data, sort, dir]);
+  }, [data, sort, dir, maxDeath]);
 
   const th = (key: SortKey, label: string) => (
     <th
@@ -71,28 +80,33 @@ export function Leaderboards() {
             ))}
           </select>
         </div>
+        <div className="setting" style={{ padding: "6px 12px", background: "var(--surface)", border: "0.5px solid var(--border-2)", borderRadius: "var(--radius)" }}>
+          <label>Max death %</label>
+          <input type="range" min={0} max={MAX_DEATH} step={0.5} value={maxDeath}
+            onChange={(e) => setMaxDeath(Number(e.target.value))} />
+          <span className="val">{maxDeath}%</span>
+        </div>
       </div>
 
       <div className="card">
         <div className="card-head">
-          <span>Players</span>
+          <span>Players{maxDeath < MAX_DEATH ? ` · ${sorted.length} ≤ ${maxDeath}% deaths` : ""}</span>
           <span style={{ textTransform: "none", color: "var(--muted)" }}>{data?.tier.name}</span>
         </div>
-        {loading && <div className="loading">Loading…</div>}
-        {error && <div className="empty">Failed: {error}</div>}
-        {data && sorted.length === 0 && <div className="empty">No data.</div>}
-        {data && sorted.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th className="num">#</th>
-                <th>Player</th>
-                <th>Guild</th>
-                {th("parse", "Parse avg")}
-                {th("death", "Death %")}
-                <th className="num">Pulls</th>
-              </tr>
-            </thead>
+        <table>
+          <thead>
+            <tr>
+              <th className="num">#</th>
+              <th>Player</th>
+              <th>Guild</th>
+              {th("parse", "Parse avg")}
+              {th("death", "Death %")}
+              <th className="num">Pulls</th>
+            </tr>
+          </thead>
+          {loading ? (
+            <SkeletonRows rows={12} cols={[{ num: true, w: "20px" }, { w: "50%" }, { w: "45%" }, { num: true }, { num: true }, { num: true }]} />
+          ) : (
             <tbody>
               {sorted.map((e, i) => (
                 <tr key={`${e.player.id}-${e.guild.id}`} className="row-link">
@@ -107,8 +121,10 @@ export function Leaderboards() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        )}
+          )}
+        </table>
+        {!loading && error && <div className="empty">Failed: {error}</div>}
+        {!loading && data && sorted.length === 0 && !error && <div className="empty">No data.</div>}
       </div>
     </>
   );

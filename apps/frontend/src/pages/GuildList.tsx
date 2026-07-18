@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { SkeletonRows } from "../ui";
 import { useAsync } from "../useAsync";
 
 export function GuildList() {
@@ -68,21 +69,20 @@ export function GuildList() {
             {data ? `${data.length} guild${data.length === 1 ? "" : "s"}` : ""}
           </span>
         </div>
-        {loading && <div className="loading">Loading…</div>}
-        {error && <div className="empty">Failed to load: {error}</div>}
-        {data && data.length === 0 && <div className="empty">No guilds tracked yet.</div>}
-        {data && data.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th className="num">World</th>
-                <th>Guild</th>
-                <th>Realm</th>
-                <th>Status</th>
-              </tr>
-            </thead>
+        <table>
+          <thead>
+            <tr>
+              <th className="num">World</th>
+              <th>Guild</th>
+              <th>Realm</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          {loading ? (
+            <SkeletonRows rows={12} cols={[{ num: true, w: "32px" }, { w: "55%" }, { w: "45%" }, { w: "48px" }]} />
+          ) : (
             <tbody>
-              {data.map((g) => (
+              {(data ?? []).map((g) => (
                 <tr key={g.id} className="row-link">
                   <td className="num">{g.worldRank != null ? <span className="wrank">#{g.worldRank}</span> : <span style={{ color: "var(--faint)" }}>—</span>}</td>
                   <td><Link to={`/guilds/${g.id}`} className="pname">{g.name}</Link></td>
@@ -91,8 +91,10 @@ export function GuildList() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        )}
+          )}
+        </table>
+        {!loading && error && <div className="empty">Failed to load: {error}</div>}
+        {!loading && data && data.length === 0 && !error && <div className="empty">No guilds tracked yet.</div>}
       </div>
     </>
   );

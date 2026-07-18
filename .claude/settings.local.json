@@ -13,7 +13,9 @@
       "Bash(nohup npm run backend:dev)",
       "Bash(echo \"pid $!\")",
       "Read(//tmp/**)",
-      "Bash(npx prisma *)"
+      "Bash(npx prisma *)",
+      "Bash(nohup npm run pull:zone -w @wcl/backend -- 46 572215 28064)",
+      "Bash(echo \"zone 46 pull started for Muisted + Slack, pid $!\")"
     ]
   }
 }
