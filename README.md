@@ -102,25 +102,27 @@ Droplet, Hetzner/Linode/Vultr VPS, etc.).
 - `docker-compose.prod.yml` — the three-service stack
 - `apps/backend/Dockerfile` — multi-stage backend image (builds shared + backend, runs
   `prisma migrate deploy` on start, then boots the API + scheduler + backfill worker)
-- `Caddyfile` — SPA static serving + `/api` reverse proxy + Let's Encrypt HTTPS
+- `Caddyfile` — SPA static serving + `/api` reverse proxy (IP-only HTTP by default; optional
+  domain + automatic HTTPS)
 - `.env.prod.example` — production env template
 
 ### Steps
 
+The default config runs on the **Droplet's IP over plain HTTP — no domain required**.
+(Upgrading to a domain + HTTPS is one line; see the note after these steps.)
+
 1. **Provision a server** (e.g. an Ubuntu DigitalOcean Droplet) and install Docker + the
    compose plugin.
-2. **Point DNS** — an `A` record for your domain → the server's IP.
-3. **Clone the repo** onto the server.
-4. **Create `.env.prod`**: `cp .env.prod.example .env.prod` and fill in real values
+2. **Clone the repo** onto the server.
+3. **Create `.env.prod`**: `cp .env.prod.example .env.prod` and fill in real values
    (Postgres password, `DATABASE_URL` using the `db` host, WCL client id/secret, tracked
    zones). `.env.prod` is git-ignored and lives only on the server.
-5. **Set your domain** in `Caddyfile` (replace `your-domain.com`).
-6. **Build the frontend** so Caddy has static files to serve:
+4. **Build the frontend** so Caddy has static files to serve:
    ```bash
    npm ci && npm run shared:build && npm run build -w @wcl/frontend
    ```
    This produces `apps/frontend/dist`, which the compose file mounts into Caddy.
-7. **Launch**:
+5. **Launch**:
    ```bash
    docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
    ```
@@ -129,7 +131,16 @@ Droplet, Hetzner/Linode/Vultr VPS, etc.).
    ```bash
    docker compose -f docker-compose.prod.yml logs -f backend
    ```
-8. Visit `https://your-domain.com` — HTTPS is issued automatically once DNS resolves.
+6. Visit **`http://YOUR_DROPLET_IP`**. (Open ports 80/443 in the Droplet firewall if enabled.)
+
+### Optional: add a domain + automatic HTTPS
+
+No domain is needed to run, but a domain gives you a clean URL and free HTTPS:
+
+1. Point an `A` record for your domain at the Droplet's IP.
+2. In `Caddyfile`, replace the `:80 {` line with `your-domain.com {`.
+3. Re-run the launch command. Caddy issues + renews a Let's Encrypt certificate automatically
+   once DNS resolves — visit `https://your-domain.com`.
 
 ### ⚠️ Never run `docker compose down -v` in production
 

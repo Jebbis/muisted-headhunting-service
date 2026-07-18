@@ -1,10 +1,16 @@
 # Caddy: serves the built React SPA and reverse-proxies /api to the backend.
-# Automatic HTTPS via Let's Encrypt — just needs a real domain pointed at this server.
 #
-# Replace `your-domain.com` with your domain. For a quick IP-only test (no HTTPS), replace
-# the whole site label with `:80`.
+# ---- IP-only (default) ----
+# `:80` serves plain HTTP on the Droplet's IP — no domain required. Access via
+# http://YOUR_DROPLET_IP. No HTTPS (browsers show "Not secure"); fine for a read-only
+# stats dashboard.
+#
+# ---- Upgrade to a domain + automatic HTTPS ----
+# Point an A record at the Droplet, then replace `:80` below with your domain, e.g.:
+#     your-domain.com {
+# Caddy then issues + renews a Let's Encrypt certificate automatically (needs ports 80+443).
 
-your-domain.com {
+:80 {
 	# API → Fastify backend (compose service "backend" on port 3001).
 	handle /api/* {
 		reverse_proxy backend:3001
