@@ -8,6 +8,7 @@ import { guildRoutes } from "./routes/guilds.js";
 import { playerRoutes } from "./routes/players.js";
 import { leaderboardRoutes } from "./routes/leaderboards.js";
 import { startBackfillWorker, stopBackfill } from "./jobs/backfill.js";
+import { startScheduler, stopScheduler } from "./jobs/scheduler.js";
 import { disconnectDb } from "./db.js";
 
 async function main(): Promise<void> {
@@ -25,11 +26,11 @@ async function main(): Promise<void> {
   await app.register(leaderboardRoutes);
 
   // POST /api/guilds is registered by guildRoutes (TODO(auth) guard marked there).
-  // TODO(M5): start node-cron scheduler.
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`${signal} received, shutting down`);
     stopBackfill();
+    stopScheduler();
     await app.close();
     await disconnectDb();
     process.exit(0);
@@ -50,6 +51,14 @@ async function main(): Promise<void> {
     void startBackfillWorker();
   } else {
     app.log.info("BACKFILL_ENABLED=false — backfill worker idle (use `npm run backfill`)");
+  }
+
+  // Daily scheduler: refreshes active guilds on FETCH_CRON (gated by SCHEDULER_ENABLED).
+  if (env.SCHEDULER_ENABLED) {
+    app.log.info(`SCHEDULER_ENABLED=true — starting scheduler on "${env.FETCH_CRON}"`);
+    startScheduler();
+  } else {
+    app.log.info("SCHEDULER_ENABLED=false — scheduler idle (use `npm run refresh`)");
   }
 }
 
