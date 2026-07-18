@@ -118,14 +118,21 @@ A brand-new database is empty. Add guilds to track; the backfill worker (running
 then fetches their data from WCL automatically. It **syncs the tier catalog on its own** before
 the first ingest — no manual step needed.
 
-**Add one guild** (or use the Add-guild form in the UI):
+### Option A — seed the full curated list (all 57 guilds) — recommended
+
+One command runs the built-in seed inside the backend container. It resolves every guild in the
+curated list against WCL and inserts them as `pending` (cheap, ~1 point each):
 
 ```bash
-curl -s -X POST http://localhost/api/guilds -H "Content-Type: application/json" \
-  -d '{"name":"Muisted","realm":"Stormreaver","region":"EU"}'
+sudo docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend npm run seed:prod
 ```
 
-**Add several** — edit the list and run:
+You'll see a `✓ <guild> → id …` line per guild and a `57 added` summary. (To change which
+guilds are in the list, edit `apps/backend/src/scripts/seedGuilds.ts` and redeploy the backend.)
+
+### Option B — add a few by hand (e.g. to test first)
+
+Use the Add-guild form in the UI, or:
 
 ```bash
 for g in 'Slack|Stormreaver' 'Muisted|Stormreaver' 'Tony Halme Pro Skater|Stormreaver'; do
@@ -135,7 +142,7 @@ for g in 'Slack|Stormreaver' 'Muisted|Stormreaver' 'Tony Halme Pro Skater|Stormr
 done
 ```
 
-Each returns `201` (created). Guilds start as `pending`.
+Either way, guilds start as `pending` and the worker picks them up.
 
 **Watch the worker fetch** (Ctrl+C stops the log view, not the worker):
 

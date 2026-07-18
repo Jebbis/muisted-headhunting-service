@@ -11,6 +11,7 @@
     "stats": "tsx src/scripts/stats.ts",
     "stats:boss": "tsx src/scripts/statsBoss.ts",
     "seed:guilds": "tsx src/scripts/seedGuilds.ts",
+    "seed:prod": "node dist/scripts/seedGuilds.js",
     "backfill": "tsx src/scripts/backfill.ts",
     "refresh": "tsx src/scripts/refresh.ts",
     "pull:zone": "tsx src/scripts/pullZone.ts",
