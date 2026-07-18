@@ -7,7 +7,8 @@ export function Layout() {
         <div className="topbar-inner">
           <div className="brand">
             <span className="brand-title">
-              Muisted <span className="brand-accent">Headhunting Service</span>
+              {/* <span className="brand-accent"> */}Muisted Headhunting Service
+              {/* </span> */}
             </span>
           </div>
           <nav className="topnav">
