@@ -184,7 +184,8 @@ model BossProgress {
   tierId         Int
   encounterId    Int
   killed         Boolean  @default(false) // from progressRace isKilled
-  deathsCaptured Boolean  @default(false) // we've ingested this boss's progress pulls
+  deathsCaptured Boolean  @default(false) // stored pulls have caught up with expectedPulls
+  expectedPulls  Int      @default(0) // WCL progressRace pullCount for this boss (completeness check)
   updatedAt      DateTime @updatedAt
 
   // Locked (skip death fetch) when killed && deathsCaptured.

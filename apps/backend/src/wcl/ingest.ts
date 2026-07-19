@@ -152,9 +152,11 @@ export async function ingestDeaths(
   });
   const firstKill = new Map<number, number | null>();
   const isKilled = new Map<number, boolean>();
+  const expectedPulls = new Map<number, number>(); // WCL's progress pull count per boss
   for (const e of pr.progressRaceData.progressRace?.[0]?.encounters ?? []) {
     firstKill.set(e.id, e.isKilled ? e.killedAtTimestamp : null);
     isKilled.set(e.id, !!e.isKilled);
+    expectedPulls.set(e.id, e.pullCount ?? 0);
   }
 
   // Locked bosses: killed AND already captured -> no new progress pulls can exist, so we skip
@@ -283,23 +285,34 @@ export async function ingestDeaths(
     });
   }
 
-  // Update per-boss progress state. This run processed EVERY report for the tier, so after it
-  // completes a boss's progress-pull set is fully captured. We mark captured=true for any boss
-  // we're aware of (killed or not); combined with killed it locks the death fetch next run.
-  // (An unkilled boss is captured too, but stays unlocked — new wipes reopen fetching only
-  // once it's killed, at which point no more progress pulls can appear.)
+  // Update per-boss progress state. A boss is only "captured" (lockable) when our STORED pull
+  // count has caught up with WCL's reported pullCount. Previously we trusted isKilled alone,
+  // which could lock a killed boss whose final report wasn't in our fetch yet (WCL report-list
+  // timing / a skipped table) — freezing an incomplete count forever (e.g. 28 stored vs 34).
+  // Locking = killed && captured, so an incomplete killed boss stays unlocked and refetches
+  // until it catches up. We record expectedPulls so recovery/inspection can compare later.
   for (const encId of validEncounters) {
     const prior = priorProgress.find((b) => b.encounterId === encId);
     const killed = isKilled.get(encId) ?? prior?.killed ?? false;
-    // captured once we've done a full run that could see its pulls
-    const captured =
-      capturedThisRun.has(encId) || prior?.deathsCaptured || locked.has(encId) || killed;
+    const expected = expectedPulls.get(encId) ?? 0;
+
+    let captured = prior?.deathsCaptured || locked.has(encId);
+    if (!captured) {
+      const stored = await prisma.progressPull.count({
+        where: { guildId: guildDbId, tierId: tierDbId, encounterId: encId },
+      });
+      // Complete when stored >= WCL's count. Dedup of duplicate-logged nights can leave stored
+      // a little UNDER expected even when fully captured; a small tolerance avoids refetching
+      // those forever, while a real gap (like 28 vs 34) stays unlocked.
+      captured = expected === 0 ? capturedThisRun.has(encId) : stored >= expected - 2;
+    }
+
     await prisma.bossProgress.upsert({
       where: {
         guildId_tierId_encounterId: { guildId: guildDbId, tierId: tierDbId, encounterId: encId },
       },
-      create: { guildId: guildDbId, tierId: tierDbId, encounterId: encId, killed, deathsCaptured: captured },
-      update: { killed, deathsCaptured: captured },
+      create: { guildId: guildDbId, tierId: tierDbId, encounterId: encId, killed, deathsCaptured: captured, expectedPulls: expected },
+      update: { killed, deathsCaptured: captured, expectedPulls: expected },
     });
   }
 
