@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
-import { Parse, Death, RoleTag, metricLabel, SkeletonRows } from "../ui";
+import { Parse, Death, RoleTag, metricLabel, SkeletonRows, classColor, classLabel } from "../ui";
 
 export function PlayerDetail() {
   const { id } = useParams();
@@ -14,12 +14,12 @@ export function PlayerDetail() {
         <Link to="/">Guilds</Link> / Player
       </div>
       <div className="page-head">
-        <h1 className="page-title" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <h1 className="page-title" style={{ display: "flex", alignItems: "center", gap: 10, color: classColor(data?.player.classSlug) }}>
           {data?.player.name ?? "Player"}
           {data && <RoleTag role={data.player.role} />}
         </h1>
         <div className="page-sub">
-          {data?.player.classSlug ?? ""}{data?.player.server ? ` · ${data.player.server}` : ""}
+          {classLabel(data?.player.classSlug)}{data?.player.server ? ` · ${data.player.server}` : ""}
         </div>
       </div>
 

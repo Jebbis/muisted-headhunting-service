@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import type { DeathSettings, GuildPlayerRow } from "@wcl/shared";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
-import { Parse, Death, DeathBar, RoleTag, deathClass, fmtPct, SkeletonRows, SkeletonTiles } from "../ui";
+import { Parse, Death, DeathBar, RoleTag, PlayerName, deathClass, fmtPct, SkeletonRows, SkeletonTiles } from "../ui";
 
 const DEFAULTS: DeathSettings = { cutoffAfterDeaths: 2, massDeathCount: 5, massDeathWindowMs: 3000 };
 
@@ -175,7 +175,7 @@ export function GuildDetail() {
             <tbody>
               {sorted.map((row) => (
                 <tr key={row.player.id} className="row-link">
-                  <td><Link to={`/players/${row.player.id}`} className="pname">{row.player.name}</Link></td>
+                  <td><Link to={`/players/${row.player.id}`}><PlayerName name={row.player.name} classSlug={row.player.classSlug} /></Link></td>
                   <td><RoleTag role={row.player.role} /></td>
                   <td className="num">
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>

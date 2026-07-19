@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
-import { Parse, Death, SkeletonRows } from "../ui";
+import { Parse, Death, SkeletonRows, PlayerName, ALL_CLASSES, classLabel } from "../ui";
 
 type SortKey = "parse" | "death";
 type SortDir = "asc" | "desc";
@@ -17,6 +17,8 @@ export function Leaderboards() {
   const [maxDeath, setMaxDeath] = useState(MAX_DEATH);
   // Min pulls filter (client-side): hide players with fewer pulls present in the tier.
   const [minPulls, setMinPulls] = useState(0);
+  // Class filter: "" = all classes, else a classSlug.
+  const [classFilter, setClassFilter] = useState("");
 
   const tiers = useAsync(() => api.tiers(), []);
   const { data, error, loading } = useAsync(() => api.leaderboard({ tierId }), [tierId]);
@@ -34,8 +36,9 @@ export function Leaderboards() {
 
   const sorted = useMemo(() => {
     const rows = data?.entries ?? [];
-    // Filters: max death-rate (keep <= maxDeath; nulls excluded once below max) and min pulls.
+    // Filters: class, max death-rate (keep <= maxDeath; nulls excluded once below max), min pulls.
     const filtered = rows.filter((e) => {
+      if (classFilter && e.player.classSlug !== classFilter) return false;
       if (minPulls > 0 && e.death.pullsPresent < minPulls) return false;
       if (maxDeath < MAX_DEATH && (e.death.deathRate == null || e.death.deathRate > maxDeath))
         return false;
@@ -53,7 +56,7 @@ export function Leaderboards() {
       return dir === "asc" ? av - bv : bv - av;
     });
     return copy;
-  }, [data, sort, dir, maxDeath, minPulls]);
+  }, [data, sort, dir, maxDeath, minPulls, classFilter]);
 
   const th = (key: SortKey, label: string) => (
     <th
@@ -80,6 +83,14 @@ export function Leaderboards() {
           <select value={tierId ?? (data?.tier.id ?? "")} onChange={(e) => setTierId(Number(e.target.value))}>
             {(tiers.data ?? []).map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="select">
+          <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
+            <option value="">All classes</option>
+            {ALL_CLASSES.map((c) => (
+              <option key={c} value={c}>{classLabel(c)}</option>
             ))}
           </select>
         </div>
@@ -120,7 +131,7 @@ export function Leaderboards() {
               {sorted.map((e, i) => (
                 <tr key={`${e.player.id}-${e.guild.id}`} className="row-link">
                   <td className="num rank">{i + 1}</td>
-                  <td><Link to={`/players/${e.player.id}`} className="pname">{e.player.name}</Link></td>
+                  <td><Link to={`/players/${e.player.id}`}><PlayerName name={e.player.name} classSlug={e.player.classSlug} /></Link></td>
                   <td style={{ color: "var(--secondary)" }}>
                     <Link to={`/guilds/${e.guild.id}`}>{e.guild.name}</Link>
                   </td>

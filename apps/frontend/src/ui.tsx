@@ -1,6 +1,36 @@
 // Small presentational helpers shared across pages.
 import type { Metric } from "@wcl/shared";
 
+// Official WoW class colors, keyed by the classSlug we store (from WCL `type`).
+export const CLASS_COLORS: Record<string, string> = {
+  DeathKnight: "#c41e3a",
+  DemonHunter: "#a330c9",
+  Druid: "#ff7c0a",
+  Evoker: "#33937f",
+  Hunter: "#aad372",
+  Mage: "#3fc7eb",
+  Monk: "#00ff98",
+  Paladin: "#f48cba",
+  Priest: "#ffffff",
+  Rogue: "#fff468",
+  Shaman: "#0070dd",
+  Warlock: "#8788ee",
+  Warrior: "#c69b6d",
+};
+
+// All classes in a stable display order (for the filter dropdown).
+export const ALL_CLASSES = Object.keys(CLASS_COLORS).sort();
+
+// Human label: insert a space in CamelCase class names ("DeathKnight" -> "Death Knight").
+export function classLabel(slug: string | null | undefined): string {
+  if (!slug) return "";
+  return slug.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+export function classColor(slug: string | null | undefined): string {
+  return (slug && CLASS_COLORS[slug]) || "var(--fg)";
+}
+
 // Parse percentile → color class (Warcraft Logs bracket colors, per project spec).
 export function parseClass(p: number | null | undefined): string {
   if (p == null) return "p-none";
@@ -52,6 +82,31 @@ export function DeathBar({ rate, max = 25 }: { rate: number | null | undefined; 
 export function RoleTag({ role }: { role: string | null }) {
   if (!role) return null;
   return <span className="badge" style={{ textTransform: "capitalize" }}>{role}</span>;
+}
+
+// A player name colored by their WoW class (the standard way to show class in WoW UIs).
+export function PlayerName({
+  name,
+  classSlug,
+}: {
+  name: string;
+  classSlug: string | null | undefined;
+}) {
+  return (
+    <span className="pname" style={{ color: classColor(classSlug) }} title={classLabel(classSlug)}>
+      {name}
+    </span>
+  );
+}
+
+// A small class label chip (used where a colored name isn't enough context).
+export function ClassTag({ classSlug }: { classSlug: string | null | undefined }) {
+  if (!classSlug) return null;
+  return (
+    <span className="badge" style={{ color: classColor(classSlug) }}>
+      {classLabel(classSlug)}
+    </span>
+  );
 }
 
 export function metricLabel(m: Metric): string {
