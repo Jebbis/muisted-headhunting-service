@@ -5,6 +5,7 @@ import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { getRateLimitData } from "../wcl/client.js";
 import { ingestDeaths, ingestParses } from "../wcl/ingest.js";
+import { clearCache } from "../routes/cache.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,6 +44,7 @@ export async function refreshGuild(
       await ingestParses(wclId, zoneId);
     }
     await prisma.guild.update({ where: { id: guildId }, data: { trackingStatus: "active" } });
+    clearCache(); // fresh data — invalidate cached leaderboards so it shows immediately
     console.log(`[${label}] ${name}: done (active)`);
   } catch (err) {
     console.error(`[${label}] ${name}: FAILED —`, (err as Error).message);
